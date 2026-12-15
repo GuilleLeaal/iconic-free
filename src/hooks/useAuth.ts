@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, enlaceAcceso } from '../lib/supabase';
+import { sessionIdentity } from '../lib/sessionPolicy';
+import { supabase, enlaceAcceso, LIMITE_CARGA_CUENTA_MS } from '../lib/supabase';
 
 type Perfil = {
   id: string;
@@ -9,56 +10,74 @@ type Perfil = {
 };
 
 type ResultadoPerfil = {
-  usuarioId: string;
+  sesionId: string;
   perfil: Perfil | null;
   error: string | null;
 };
 
-export function useAuth() {
+export function useAuth(consultarPerfil: boolean) {
   const [requierePassword, setRequierePassword] = useState(enlaceAcceso);
   const [session, setSession] = useState<Session | null>(null);
   const [sesionCargada, setSesionCargada] = useState(false);
+  const [errorSesion, setErrorSesion] = useState<string | null>(null);
   const [resultadoPerfil, setResultadoPerfil] =
     useState<ResultadoPerfil | null>(null);
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
+    const limite = window.setTimeout(() => {
+      setErrorSesion('No pudimos comprobar tu sesión. Revisá la conexión y volvé a ingresar.');
+    }, LIMITE_CARGA_CUENTA_MS);
+
     const { data } = supabase.auth.onAuthStateChange(
-      (_event, nuevaSesion) => {
-        if (_event === 'PASSWORD_RECOVERY') setRequierePassword(true);
-        if (_event === 'SIGNED_OUT') setRequierePassword(false);
+      (evento, nuevaSesion) => {
+        if (evento === 'PASSWORD_RECOVERY') setRequierePassword(true);
+        if (evento === 'SIGNED_OUT') setRequierePassword(false);
+        if (!nuevaSesion) setResultadoPerfil(null);
         setSession(nuevaSesion);
         setSesionCargada(true);
+        if (nuevaSesion) setErrorSesion(null);
+        window.clearTimeout(limite);
       },
     );
 
-    return () => data.subscription.unsubscribe();
+    return () => {
+      window.clearTimeout(limite);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
-  const usuarioId = session?.user.id;
+  const usuarioId = consultarPerfil ? session?.user.id : undefined;
+  const sesionId = sessionIdentity(session);
 
   useEffect(() => {
-    if (!usuarioId) return;
+    if (!usuarioId || !sesionId) return;
 
-    let cancelado = false;
+    const consulta = new AbortController();
+    const informarError = () => setResultadoPerfil({
+      sesionId,
+      perfil: null,
+      error: 'No pudimos cargar tu perfil. Revisá la conexión e intentá nuevamente.',
+    });
+    const limite = window.setTimeout(() => {
+      consulta.abort();
+      informarError();
+    }, LIMITE_CARGA_CUENTA_MS);
 
-    async function cargarPerfil() {
+    const cargarPerfil = async () => {
       try {
         const { data, error } = await supabase
           .from('perfiles')
           .select('id, nombre, nombre_usuario')
-          .eq('id', usuarioId!)
+          .eq('id', usuarioId)
+          .abortSignal(consulta.signal)
           .single();
 
-        if (error) throw error;
+        if (error || !data) throw error ?? new Error('Perfil inválido.');
 
-        if (!data) {
-          throw new Error('Perfil inválido.');
-        }
-
-        if (!cancelado) {
+        if (!consulta.signal.aborted) {
           setResultadoPerfil({
-            usuarioId: usuarioId!,
+            sesionId,
             perfil: {
               id: data.id,
               nombre: data.nombre,
@@ -68,26 +87,22 @@ export function useAuth() {
           });
         }
       } catch {
-        if (!cancelado) {
-          setResultadoPerfil({
-            usuarioId: usuarioId!,
-            perfil: null,
-            error:
-              'No pudimos cargar tu perfil. Revisá la conexión e intentá nuevamente.',
-          });
-        }
+        if (!consulta.signal.aborted) informarError();
+      } finally {
+        window.clearTimeout(limite);
       }
-    }
+    };
 
     void cargarPerfil();
 
     return () => {
-      cancelado = true;
+      window.clearTimeout(limite);
+      consulta.abort();
     };
-  }, [usuarioId, intento]);
+  }, [usuarioId, sesionId, intento]);
 
   const resultadoActual =
-    resultadoPerfil?.usuarioId === usuarioId
+    resultadoPerfil?.sesionId === sesionId
       ? resultadoPerfil
       : null;
 
@@ -100,10 +115,11 @@ export function useAuth() {
     requierePassword,
     terminarAcceso: () => setRequierePassword(false),
     session,
+    errorSesion,
     perfil: resultadoActual?.perfil ?? null,
     errorPerfil: resultadoActual?.error ?? null,
     cargando:
-      !sesionCargada ||
+      (!sesionCargada && !errorSesion) ||
       Boolean(
         usuarioId &&
           !resultadoActual?.perfil &&

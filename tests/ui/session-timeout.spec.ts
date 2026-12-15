@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
 const userId = '30000000-0000-4000-8000-000000000001';
 const firstCompetition = '30000000-0000-4000-8000-000000000002';
 const secondCompetition = '30000000-0000-4000-8000-000000000003';
 const minute = 60 * 1000;
 const baseTime = new Date('2026-11-04T12:00:00Z');
+const storageKey = 'sb-127-auth-token';
 
 async function prepare(page: Page, offlineLogout = false) {
   let sessionNumber = 0;
@@ -56,6 +57,7 @@ async function prepare(page: Page, offlineLogout = false) {
   await attach(page);
   await page.goto('/login');
   const login = async () => {
+    await expect(page.getByRole('status', { name: 'Cargando el sitio', exact: true })).toHaveCount(0);
     await page.getByLabel('Correo', { exact: true }).fill('jurado@prueba.local');
     await page.getByLabel('Contraseña', { exact: true }).fill('test-password');
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
@@ -157,3 +159,78 @@ test('las renovaciones y la actividad no extienden la duración máxima de doce 
   await expect(page.getByRole('alert')).toContainText('12 horas');
   await expect(page.getByRole('button', { name: 'Ingresar', exact: true })).toBeVisible();
 });
+
+test('el inicio y las presentaciones abren con una renovación pendiente y el acceso deja de cargar', async ({ page }) => {
+  await prepare(page);
+  await page.evaluate(key => {
+    const session = JSON.parse(localStorage.getItem(key)!);
+    session.expires_at = Math.floor(Date.now() / 1000) - 1;
+    localStorage.setItem(key, JSON.stringify(session));
+  }, storageKey);
+  const renovaciones: Route[] = [];
+  await page.route('**/auth/v1/token?grant_type=refresh_token', route => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    renovaciones.push(route);
+  });
+
+  await page.goto('/');
+  await expect.poll(() => renovaciones.length).toBeGreaterThan(0);
+  await page.getByRole('link', { name: 'Conocer DEM Battles', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('DEM Battles');
+  await expect(page.getByText('Cargando tu cuenta…')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
+  await page.clock.fastForward(11000);
+  await expect(page.getByRole('alert')).toContainText('No pudimos comprobar tu sesión');
+  await expect(page.getByRole('button', { name: 'Ingresar', exact: true })).toBeEnabled();
+});
+
+test('una consulta de perfil pendiente muestra un error recuperable', async ({ page }) => {
+  await prepare(page);
+  let perfilPendiente: Route | undefined;
+  await page.route('**/rest/v1/perfiles?**', route => {
+    if (route.request().method() !== 'GET' || perfilPendiente) return route.fallback();
+    perfilPendiente = route;
+  });
+  await page.reload();
+  await expect.poll(() => Boolean(perfilPendiente)).toBe(true);
+  await page.clock.fastForward(11000);
+  await expect(page.getByRole('heading', { name: 'No pudimos cargar tu cuenta' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+  await expect(page.getByRole('spinbutton').first()).toBeVisible();
+});
+
+test('el vencimiento en una presentación conserva la página pública y avisa al intentar ingresar', async ({ page }) => {
+  const fixture = await prepare(page);
+  await page.goto('/competencias/dem-battles');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('DEM Battles');
+  await page.clock.fastForward(60 * minute + 1000);
+  await expect.poll(() => fixture.logoutScopes).toContain('local');
+  await expect(page).toHaveURL('/competencias/dem-battles');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('DEM Battles');
+  await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('inactividad');
+});
+
+for (const tipo of ['automático', 'manual']) {
+  test(`el cierre ${tipo} demorado no borra el ingreso nuevo`, async ({ page }) => {
+    const fixture = await prepare(page);
+    const tokenAnterior = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).access_token, storageKey);
+    let cierre: Route | undefined;
+    await page.route('**/auth/v1/logout?scope=local', route => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      cierre = route;
+    });
+
+    if (tipo === 'manual') await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    else await page.clock.fastForward(60 * minute + 1000);
+
+    await expect.poll(() => cierre?.request().headers().authorization).toBe(`Bearer ${tokenAnterior}`);
+    await fixture.login();
+    const terminado = page.waitForEvent('requestfinished', request => request === cierre?.request());
+    await cierre!.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    await terminado;
+    await page.clock.runFor(1000);
+    await page.reload();
+    await expect(page.getByRole('spinbutton').first()).toBeVisible();
+  });
+}

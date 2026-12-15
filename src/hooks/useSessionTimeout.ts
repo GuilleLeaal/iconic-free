@@ -1,25 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { evaluateSession, readSessionActivity } from '../lib/sessionPolicy';
-import type { SessionActivity, SessionExpiryReason } from '../lib/sessionPolicy';
-
-function sessionIdentity(session: Session | null) {
-  if (!session) return null;
-  try {
-    const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const claims = JSON.parse(atob(payload));
-    if (typeof claims.session_id === 'string' && claims.session_id) return claims.session_id;
-  } catch {
-    // Older sessions can still be identified without inspecting a refresh token.
-  }
-  return `${session.user.id}:${session.user.last_sign_in_at ?? 'legacy'}`;
-}
+import { evaluateSession, readSessionActivity, sessionIdentity } from '../lib/sessionPolicy';
+import type { SessionActivity, SessionEndReason } from '../lib/sessionPolicy';
 
 type TimeoutState = {
   sessionId: string | null;
   expired: boolean;
-  reason: SessionExpiryReason;
+  reason: SessionEndReason;
   warning: boolean;
   remainingSeconds: number;
 };
@@ -28,14 +16,15 @@ export function useSessionTimeout(session: Session | null) {
   const sessionId = sessionIdentity(session);
   const userId = session?.user.id;
   const signedInAt = session?.user.last_sign_in_at;
+  const accessToken = session?.access_token;
   const [state, setState] = useState<TimeoutState>({
     sessionId: null, expired: false, reason: 'idle', warning: false, remainingSeconds: 0,
   });
-  const handlers = useRef<{ continueSession?: () => void; endSession?: () => void }>({});
+  const handlers = useRef<{ continueSession?: () => void; endSession?: () => void; signOut?: () => void }>({});
   const closingSession = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!sessionId || !userId) return;
+    if (!sessionId || !userId || !accessToken) return;
     const key = `iconic:session:${userId}:${sessionId}`;
     const now = Date.now();
     const originalSignIn = Date.parse(signedInAt ?? '');
@@ -67,15 +56,16 @@ export function useSessionTimeout(session: Session | null) {
         expiredReason: activity.expiredReason ?? other.expiredReason,
       };
     };
-    const expire = (reason: SessionExpiryReason) => {
+    const expire = (reason: SessionEndReason) => {
       activity.expiredReason = reason;
       persist();
       setState(previous => previous.sessionId === sessionId && previous.expired && previous.reason === reason
         ? previous : { sessionId, expired: true, reason, warning: false, remainingSeconds: 0 });
       if (closingSession.current === sessionId) return;
       closingSession.current = sessionId;
-      // Block the workspace even if logout cannot reach Auth while offline.
-      void supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      // The local marker blocks this session immediately. Revoking its captured
+      // token leaves a subsequent login and its stored credentials untouched.
+      void supabase.auth.admin.signOut(accessToken, 'local').catch(() => {});
     };
     const check = () => {
       merge();
@@ -112,6 +102,7 @@ export function useSessionTimeout(session: Session | null) {
         check();
       },
       endSession: () => expire(evaluateSession(activity, Date.now()).reason),
+      signOut: () => expire('manual'),
     };
     check();
     if (!activity.expiredReason) persist();
@@ -133,16 +124,21 @@ export function useSessionTimeout(session: Session | null) {
       document.removeEventListener('visibilitychange', resume);
       handlers.current = {};
     };
-  }, [sessionId, userId, signedInAt]);
+  }, [sessionId, userId, signedInAt, accessToken]);
 
   const continueSession = useCallback(() => handlers.current.continueSession?.(), []);
   const endSession = useCallback(() => handlers.current.endSession?.(), []);
+  const signOut = useCallback(() => handlers.current.signOut?.(), []);
   const current = state.sessionId === sessionId;
   return {
     expired: current && state.expired,
-    expirationReason: state.expired ? state.reason : null,
-    warning: current && !state.expired && state.warning ? state : null,
+    checked: !sessionId || current,
+    expirationReason: state.expired && state.reason !== 'manual' ? state.reason : null,
+    warning: current && !state.expired && state.warning && state.reason !== 'manual'
+      ? { reason: state.reason, remainingSeconds: state.remainingSeconds }
+      : null,
     continueSession,
     endSession,
+    signOut,
   };
 }

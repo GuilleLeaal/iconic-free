@@ -26,13 +26,16 @@ function Marca() {
   );
 }
 
-function Login({ expirationReason }: { expirationReason: SessionExpiryReason | null }) {
+function Login({ expirationReason, errorSesion }: {
+  expirationReason: SessionExpiryReason | null;
+  errorSesion: string | null;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(expirationReason
     ? expirationReason === 'idle' ? 'Tu sesión venció por inactividad. Volvé a ingresar para continuar.' : 'Tu sesión alcanzó las 12 horas. Volvé a ingresar para continuar.'
-    : enlaceVencido ? 'El enlace venció o no es válido. Solicitá uno nuevo o ingresá con tu contraseña.' : '');
+    : enlaceVencido ? 'El enlace venció o no es válido. Solicitá uno nuevo o ingresá con tu contraseña.' : errorSesion ?? '');
   const [aviso, setAviso] = useState('');
 
   async function iniciarSesion(event: FormEvent<HTMLFormElement>) {
@@ -167,46 +170,33 @@ function Login({ expirationReason }: { expirationReason: SessionExpiryReason | n
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { session, perfil, errorPerfil, cargando, reintentarPerfil, requierePassword, terminarAcceso } =
-    useAuth();
+  const inicio = location.pathname === '/';
+  const presentacion = /^\/competencias(?:\/|$)/i.test(location.pathname);
+  const rutaPublica = presentacion || (inicio && location.hash === '#competencias');
+  const { session, errorSesion, perfil, errorPerfil, cargando, reintentarPerfil, requierePassword, terminarAcceso } =
+    useAuth(!rutaPublica);
   const sessionTimeout = useSessionTimeout(session);
 
-  const [cerrando, setCerrando] = useState(false);
-  const [errorSalida, setErrorSalida] = useState("");
   const [miCuenta, setMiCuenta] = useState(false);
-  const redireccionAcceso = useRef({ enlace: false, sesion: false });
+  const enlaceAtendido = useRef(false);
+  const ultimaRutaCuenta = useRef<string | null>(null);
+  const mostrarCuenta = !rutaPublica && Boolean(
+    session && sessionTimeout.checked && !sessionTimeout.expired && !cargando &&
+    (!inicio || !errorPerfil || requierePassword),
+  );
 
-  // Un enlace fallido o una sesión vencida lleva al formulario con su aviso.
-  // La navegación posterior al inicio sigue disponible.
   useEffect(() => {
-    const aviso = redireccionAcceso.current;
-    if ((sessionTimeout.expired && !aviso.sesion) || (enlaceVencido && !aviso.enlace)) {
+    const enlaceFallido = enlaceVencido && !enlaceAtendido.current && !rutaPublica;
+    const estabaEnCuenta = !rutaPublica && ultimaRutaCuenta.current === location.key;
+    ultimaRutaCuenta.current = mostrarCuenta ? location.key : null;
+    if (enlaceFallido || (inicio && estabaEnCuenta && sessionTimeout.expired && sessionTimeout.expirationReason)) {
       navigate('/login', { replace: true });
     }
-    aviso.enlace = true;
-    aviso.sesion = sessionTimeout.expired;
-  }, [sessionTimeout.expired, navigate]);
+    enlaceAtendido.current = true;
+  }, [inicio, location.key, mostrarCuenta, navigate, rutaPublica, sessionTimeout.expired, sessionTimeout.expirationReason]);
 
-  async function cerrarSesion() {
-    if (cerrando) return;
-
-    setErrorSalida("");
-    setCerrando(true);
-
-    try {
-      const { error } = await supabase.auth.signOut({
-        scope: "local",
-      });
-
-      if (error) throw error;
-    } catch {
-      setErrorSalida("No pudimos cerrar sesión. Intentá nuevamente.");
-    } finally {
-      setCerrando(false);
-    }
-  }
-
-  if (cargando && !sessionTimeout.expired) {
+  const mostrarInicio = inicio && !mostrarCuenta && !requierePassword;
+  if (!rutaPublica && !mostrarInicio && !sessionTimeout.expired && (cargando || !sessionTimeout.checked)) {
     return (
       <main className="pantalla-carga" role="status">
         <Marca />
@@ -216,17 +206,14 @@ export default function App() {
     );
   }
 
-  if (!session || sessionTimeout.expired || location.pathname.startsWith('/competencias/')) {
+  if (rutaPublica || mostrarInicio || !session || sessionTimeout.expired) {
     return (
-      <>
-        {sessionTimeout.warning && <SessionWarning reason={sessionTimeout.warning.reason} remainingSeconds={sessionTimeout.warning.remainingSeconds} onContinue={sessionTimeout.continueSession} onEnd={sessionTimeout.endSession} />}
-        <Routes>
-          <Route path="/" element={<InicioPublico />} />
-          <Route path="/login" element={<Login key={sessionTimeout.expirationReason ?? 'login'} expirationReason={sessionTimeout.expirationReason} />} />
-          <Route path="/competencias/:slug" element={<PresentacionCompetencia />} />
-          <Route path="*" element={<PaginaPublicaNoEncontrada />} />
-        </Routes>
-      </>
+      <Routes>
+        <Route path="/" element={<InicioPublico />} />
+        <Route path="/login" element={<Login key={sessionTimeout.expirationReason ?? 'login'} expirationReason={sessionTimeout.expirationReason} errorSesion={errorSesion} />} />
+        <Route path="/competencias/:slug" element={<PresentacionCompetencia />} />
+        <Route path="*" element={<PaginaPublicaNoEncontrada />} />
+      </Routes>
     );
   }
 
@@ -238,24 +225,14 @@ export default function App() {
         <span className="cabecera-leyenda">Gestión de competencias</span>
         <div className="acciones-cuenta">
         {perfil && !requierePassword && <button className="boton boton-secundario" onClick={() => setMiCuenta(actual => !actual)}><UserRound size={17} />Mi cuenta</button>}
-        <button
-          className="boton boton-secundario"
-          onClick={cerrarSesion}
-          disabled={cerrando}
-        >
+        <button className="boton boton-secundario" onClick={() => { setMiCuenta(false); sessionTimeout.signOut(); }}>
           <LogOut size={17} aria-hidden="true" />
-          {cerrando ? "Saliendo…" : "Cerrar sesión"}
+          Cerrar sesión
         </button>
         </div>
       </header>
 
       <main className="contenido" id="contenido-principal">
-        {errorSalida && (
-          <p className="mensaje-error" role="alert">
-            {errorSalida}
-          </p>
-        )}
-
         {errorPerfil ? (
           <section className="panel">
             <h1>No pudimos cargar tu cuenta</h1>
