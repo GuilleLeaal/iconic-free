@@ -147,6 +147,27 @@
   overflow-wrap: anywhere;
 }
 
+.retiros-tanda-clasi {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #29292d;
+  color: #c8c5bf;
+  font-size: 12px;
+}
+
+.retiros-tanda-clasi h5 {
+  margin: 0 0 6px;
+  color: #d6b365;
+  font-size: inherit;
+}
+
+.retiros-tanda-clasi ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 .configuracion-clasificatorias {
   margin-top: 20px;
 }

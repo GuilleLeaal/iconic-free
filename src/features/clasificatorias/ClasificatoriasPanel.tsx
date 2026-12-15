@@ -11,6 +11,12 @@ import {
 import type { EstadoClasificatorias } from "./clasificatoriasService";
 import "./clasificatorias.css";
 
+const ESTADOS_TANDA = {
+  pendiente: "Pendiente",
+  en_curso: "Disponible",
+  finalizada: "Finalizada",
+};
+
 export default function ClasificatoriasPanel({
   fecha,
   onFechaActualizada,
@@ -244,6 +250,9 @@ export default function ClasificatoriasPanel({
 
                   <div className="grilla-tandas-clasi">
                     {tandas.map((tanda) => {
+                      const retirados = tanda.retirados ?? [];
+                      const cerradaPorAusencias =
+                        tanda.estado === "finalizada" && tanda.entradas.length === 0;
                       const votos = datos.votaciones.filter(
                         (voto) => voto.tanda_id === tanda.id,
                       );
@@ -269,27 +278,38 @@ export default function ClasificatoriasPanel({
                             <h4>Tanda {tanda.numero}</h4>
 
                             <span>
-                              {tanda.estado === "pendiente"
-                                ? "Pendiente"
-                                : tanda.estado === "en_curso"
-                                  ? "Disponible"
-                                  : "Finalizada"}
+                              {cerradaPorAusencias
+                                ? "Cerrada por ausencias"
+                                : ESTADOS_TANDA[tanda.estado]}
                             </span>
                           </div>
 
-                          <ol className="participantes-tanda-clasi">
-                            {tanda.entradas.map((entrada) => (
-                              <li key={entrada.id}>
-                                <strong>{entrada.nombre}</strong>
+                          {tanda.entradas.length > 0 && (
+                            <ol className="participantes-tanda-clasi">
+                              {tanda.entradas.map((entrada) => (
+                                <li key={entrada.id}>
+                                  <strong>{entrada.nombre}</strong>
 
-                                {entrada.integrantes.length > 1 && (
-                                  <p className="texto-secundario">
-                                    {entrada.integrantes.join(" · ")}
-                                  </p>
-                                )}
-                              </li>
-                            ))}
-                          </ol>
+                                  {entrada.integrantes.length > 1 && (
+                                    <p className="texto-secundario">
+                                      {entrada.integrantes.join(" · ")}
+                                    </p>
+                                  )}
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+
+                          {retirados.length > 0 && (
+                            <div className="retiros-tanda-clasi">
+                              <h5>Retirados por ausencia</h5>
+                              <ul>
+                                {retirados.map((entrada) => (
+                                  <li key={entrada.id}>{entrada.nombre}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
 
                           {tanda.estado !== "pendiente" && (
                             <div className="votaciones-tanda-clasi">

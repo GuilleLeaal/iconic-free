@@ -68,7 +68,7 @@ async function listarTandas(grupoIds: string[]): Promise<TandaClasi[]> {
     const { data, error } = await supabase
       .from("tandas_clasificatorias")
       .select(
-        "id, grupo_id, numero, entradas, estado, version, participantes_bloqueados",
+        "id, grupo_id, numero, entradas, retirados, estado, version, participantes_bloqueados",
       )
       .in("grupo_id", grupoIds)
       .order("grupo_id")

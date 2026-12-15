@@ -9,11 +9,11 @@ const fechaId='10000000-0000-4000-8000-000000000003';
 const inscripciones=['Luna','Norte','Cero','Sur','Ámbar','Tiza','Eco','Lince','Cauce','Faro','Río','Bruma'].map((nombre,i)=>({id:'mc-'+i,nombre,version:1,integrantes:[nombre]}));
 const fecha={id:fechaId,competencia_id:competencia,nombre:'Edición de noviembre',fecha_evento:'2026-11-21',integrantes_por_equipo:1,jurados_eliminatorias:3,jurados_por_grupo_clasi:2,estado:'en_curso',creado_en:'2026-11-01',fase_inicial:'octavos',por_cruce:2,cupos:16,clasis_modo:'siempre',grupos_clasi:1,maximo_tanda:3,llave_fija:false,configuracion_version:1};
 const fechas=[fecha,{...fecha,id:'fecha-preparacion',nombre:'Encuentro en la plaza',estado:'inscripciones',fecha_evento:'2026-12-05',por_cruce:3,cupos:24},{...fecha,id:'fecha-historica',nombre:'Edición aniversario',estado:'finalizada',fecha_evento:'2026-10-10'}];
-const tandas=[0,1,2,3].map(i=>({id:'tanda-'+i,grupo_id:'grupo-a',numero:i+1,entradas:inscripciones.slice(i*3,i*3+3),estado:'finalizada',version:2,participantes_bloqueados:true}));
+const tandas=[0,1,2,3].map(i=>({id:'tanda-'+i,grupo_id:'grupo-a',numero:i+1,entradas:inscripciones.slice(i*3,i*3+3),retirados:[] as typeof inscripciones,estado:'finalizada',version:2,participantes_bloqueados:true}));
 const clasi={id:'clasi-a',fecha_id:fechaId,sorteo_id:'sorteo-a',estado:'finalizada',casillas:['Técnica','Respuesta','Puesta en escena'],clasifican:16};
 const sorteo={id:'sorteo-a',fecha_id:fechaId,vigente:true,creado_en:'2026-11-01',eliminatorias_aleatorias:true,plan:{version_algoritmo:2,tipo:'clasificatorias',total:12,integrantes_por_equipo:1,clasifican:16,fase_inicial:'octavos',grupos:[{nombre:'A',total:12,tandas:tandas.map(t=>({numero:t.numero,inscripciones:t.entradas}))}]}};
 
-async function escenario(page: Page) {
+async function escenario(page: Page, tandasFecha = tandas) {
  const user={id:usuario,email:'organizacion@prueba.local',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{},created_at:'2026-01-01'};
  const token=Buffer.from(JSON.stringify({alg:'HS256'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:usuario,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'})).toString('base64url')+'.test';
  await page.route('http://127.0.0.1:54321/**',async route=>{
@@ -35,8 +35,11 @@ async function escenario(page: Page) {
   if(u.pathname.endsWith('/grupos_clasificatorias')) return json(u.searchParams.get('select')?.includes('clasificatoria:')?
    [{id:'grupo-a',nombre:'A',clasificatoria:{...clasi,estado:'en_curso',fecha:{...fecha}}}]:[{id:'grupo-a',nombre:'A',clasificatoria_id:clasi.id}]);
   if(u.pathname.endsWith('/jurados_clasificatorias')) return json([{grupo_id:'grupo-a',jurado_id:usuario,nombre:'Eva'},{grupo_id:'grupo-a',jurado_id:'j2',nombre:'Julián'}]);
-  if(u.pathname.endsWith('/tandas_clasificatorias')) return json(tandas);
-  if(u.pathname.endsWith('/votaciones_clasificatorias')) return json(tandas.flatMap(t=>[{tanda_id:t.id,jurado_id:usuario,estado:'finalizada'},{tanda_id:t.id,jurado_id:'j2',estado:'finalizada'}]));
+  if(u.pathname.endsWith('/tandas_clasificatorias')) {
+   const campos = new Set(u.searchParams.get('select')?.split(','));
+   return json(tandasFecha.map(tanda => Object.fromEntries(Object.entries(tanda).filter(([campo]) => campos.has(campo)))));
+  }
+  if(u.pathname.endsWith('/votaciones_clasificatorias')) return json(tandasFecha.filter(t=>t.entradas.length>0).flatMap(t=>[{tanda_id:t.id,jurado_id:usuario,estado:'finalizada'},{tanda_id:t.id,jurado_id:'j2',estado:'finalizada'}]));
   if(u.pathname.endsWith('/rpc/consultar_tandas_jurado')) return json({tandas:tandas.map(t=>({...t,estado:'en_curso',participantes_bloqueados:false})),votos:[]});
   if(u.pathname.endsWith('/cruces_eliminatorias')) {
    const cruces=Array.from({length:8},(_,i)=>({id:'cruce-'+i,fecha_id:fechaId,sorteo_id:sorteo.id,fase:'octavos',numero:i+1,entradas:i<4?inscripciones.slice(i*2,i*2+2):[inscripciones[i+4]],listo:true,estado:i===0||i>=4?'resuelto':'pendiente',ganador_id:i===0?inscripciones[0].id:i>=4?inscripciones[i+4].id:null,resolucion:i===0?'manual':i>=4?'automatica':null,version:1}));
@@ -54,11 +57,39 @@ async function escenario(page: Page) {
   throw Error('Falta fixture visual: '+u.pathname+' '+JSON.stringify(body));
  });
  await page.goto('/login');
+ await expect(page.getByRole('status',{name:'Cargando el sitio',exact:true})).toHaveCount(0);
  await page.getByLabel('Correo',{exact:true}).fill('organizacion@prueba.local');
  await page.getByLabel('Contraseña',{exact:true}).fill('test-password');
  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Edición de noviembre',exact:true})).toBeVisible();
 }
+
+test('clasificatorias muestra los retiros y distingue una tanda cerrada por ausencias', async ({ page }) => {
+ const [normal, parcial, vacia] = tandas;
+ await escenario(page, [
+  normal,
+  { ...parcial, entradas: parcial.entradas.slice(1), retirados: parcial.entradas.slice(0, 1) },
+  { ...vacia, entradas: [], retirados: vacia.entradas },
+ ]);
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await page.getByRole('button', { name: 'Clasificatorias', exact: true }).click();
+
+ const tandaNormal = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tanda 1', exact: true }) });
+ await expect(tandaNormal.getByRole('heading', { name: 'Retirados por ausencia', exact: true })).toHaveCount(0);
+ await expect(tandaNormal.getByText('2/2 planillas finalizadas', { exact: true })).toBeVisible();
+
+ const tandaParcial = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tanda 2', exact: true }) });
+ await expect(tandaParcial.locator('.cabecera-tanda-clasi').getByText('Finalizada', { exact: true })).toBeVisible();
+ await expect(tandaParcial.locator('.participantes-tanda-clasi').getByRole('listitem')).toHaveText(['Ámbar', 'Tiza']);
+ await expect(tandaParcial.locator('.retiros-tanda-clasi').getByRole('listitem')).toHaveText(['Sur']);
+
+ const tandaVacia = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tanda 3', exact: true }) });
+ await expect(tandaVacia.getByText('Cerrada por ausencias', { exact: true })).toBeVisible();
+ await expect(tandaVacia.getByRole('heading', { name: 'Retirados por ausencia', exact: true })).toBeVisible();
+ await expect(tandaVacia.locator('.retiros-tanda-clasi').getByRole('listitem')).toHaveText(['Eco', 'Lince', 'Cauce']);
+ await expect(tandaVacia.getByText('0/2 planillas finalizadas', { exact: true })).toBeVisible();
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 test('recorrido visual: fechas, operación, configuración, cuentas y planillas',async({page},testInfo)=>{
  test.setTimeout(60000);
