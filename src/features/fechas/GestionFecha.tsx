@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { BarChart3, ClipboardList, GitBranch, LoaderCircle, RefreshCw, Settings2, Shuffle, UsersRound } from "lucide-react";
 
@@ -38,9 +38,11 @@ export default function GestionFecha({ fecha, onFechaActualizada, onConfiguracio
   onConfiguracionActualizada: () => void;
 }) {
   const [parametros, setParametros] = useSearchParams();
+  const gestion = useRef<HTMLDivElement>(null);
 
   const vista = parametros.get("vista");
-  const seccion: Seccion = esSeccion(vista) && !(fecha.armado_clasis === 'manual' && vista === 'sorteos') ? vista : "inscripciones";
+  const armadoManual = fecha.armado_clasis === 'manual';
+  const seccion: Seccion = esSeccion(vista) && !(armadoManual && vista === 'sorteos') ? vista : "inscripciones";
 
   const [bloqueado, setBloqueado] = useState(true);
   const [cargando, setCargando] = useState(true);
@@ -102,6 +104,10 @@ export default function GestionFecha({ fecha, onFechaActualizada, onConfiguracio
   function cambiarSeccion(destino: Seccion) {
     if (destino === seccion) return;
 
+    if (gestion.current && gestion.current.getBoundingClientRect().top < 0) {
+      gestion.current.scrollIntoView({ block: 'start' });
+    }
+
     setCargando(true);
     setBloqueado(true);
 
@@ -113,9 +119,9 @@ export default function GestionFecha({ fecha, onFechaActualizada, onConfiguracio
   }
 
   return (
-    <div className="gestion-fecha">
-      <nav className="navegacion-fecha" aria-label="Organización de la fecha">
-        {SECCIONES.filter(item => fecha.armado_clasis !== 'manual' || item.id !== 'sorteos').map((item) => (
+    <div className="gestion-fecha" ref={gestion}>
+      <nav className={armadoManual ? 'navegacion-fecha navegacion-fecha-manual' : 'navegacion-fecha'} aria-label="Organización de la fecha">
+        {SECCIONES.filter(item => !armadoManual || item.id !== 'sorteos').map((item) => (
           <button
             type="button"
             key={item.id}
@@ -124,7 +130,7 @@ export default function GestionFecha({ fecha, onFechaActualizada, onConfiguracio
             onClick={() => cambiarSeccion(item.id)}
           >
             <item.icono size={17} aria-hidden="true" />
-            {item.nombre}
+            <span>{item.nombre}</span>
           </button>
         ))}
       </nav>

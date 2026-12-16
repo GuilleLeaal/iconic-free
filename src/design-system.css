@@ -43,7 +43,9 @@ svg { flex-shrink: 0; }
 .punto-vivo { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 4px #95d5b410; }
 
 /* Application frame */
-.acciones-cuenta { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.controles-cuenta { position: relative; margin-left: auto; }
+.cuenta-movil { display: none; }
+.acciones-cuenta { display: flex; align-items: center; gap: 10px; }
 .acciones-cuenta .boton { min-height: 38px; padding: 8px 13px; font-size: 12px; }
 .mi-cuenta { max-width: 640px; margin-inline: auto; }
 .mi-cuenta .acciones-formulario { display: flex; justify-content: flex-end; }
@@ -53,11 +55,6 @@ svg { flex-shrink: 0; }
 .session-warning p { margin-top: 14px; font-size: 14px; line-height: 1.6; }
 .session-warning .session-warning-countdown { color: var(--acento); font-variant-numeric: tabular-nums; }
 .session-warning-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-@media (max-width: 640px) {
-  .cabecera { flex-wrap: wrap; }
-  .acciones-cuenta { width: 100%; }
-  .acciones-cuenta .boton { flex: 1; }
-}
 .cabecera { min-height: 82px; padding: 18px max(28px, calc((100vw - 1400px) / 2)); background: #10151d; border-color: #232c38; gap: 24px; }
 .marca { display: inline-flex; flex-direction: row; gap: 13px; align-items: center; flex-shrink: 0; }
 .marca-icono { position: relative; display: block; flex-shrink: 0; width: 68px; height: 40px; overflow: hidden; }
@@ -425,6 +422,54 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
   .workspace-ubicacion { padding-bottom: 14px; }
   .navegacion-fecha button > svg { display: block; }
 }
+@media (max-width: 720px) {
+  .gestion-fecha { gap: 16px; }
+  .navegacion-fecha {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 5px;
+    overflow: visible;
+  }
+  .navegacion-fecha button {
+    grid-column: span 2;
+    min-height: 44px;
+    padding: 5px;
+    line-height: 1.25;
+    white-space: normal;
+    scroll-margin-block: 4px;
+  }
+  .navegacion-fecha-manual button:nth-child(n+4) { grid-column: span 3; }
+}
+@media (max-width: 640px) {
+  .aplicacion .cabecera { min-height: 62px; padding: 8px 16px; gap: 10px; }
+  .cuenta-movil { display: inline-flex; min-height: 44px; gap: 6px; padding: 7px 10px; font-size: 12px; }
+  .cuenta-movil[aria-expanded="true"] { color: var(--acento); border-color: #e4bd7740; }
+  .cuenta-movil[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+  .acciones-cuenta {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 3;
+    display: none;
+    min-width: 155px;
+    gap: 3px;
+    padding: 5px;
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    background: var(--superficie);
+    box-shadow: 0 8px 24px #0006;
+  }
+  .cuenta-movil[aria-expanded="true"] + .acciones-cuenta { display: grid; }
+  .acciones-cuenta .boton { justify-content: flex-start; min-height: 44px; border-color: transparent; background: transparent; }
+}
+@media (max-width: 460px) {
+  .navegacion-fecha button { flex-direction: column; gap: 3px; }
+  .navegacion-fecha button > svg { width: 15px; height: 15px; }
+}
 @media (max-width: 600px) {
   :root { font-size: 14px; }
   .cabecera { padding: 17px 18px; min-height: 73px; gap: 12px; }
@@ -435,21 +480,18 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
   .cabecera > .boton { font-size: 10px; padding: 8px 10px; gap: 6px; min-height: 36px; }
   .cabecera > .boton > svg { width: 14px; }
   .contenido { padding: 20px 16px 42px; }
-  .workspace { gap: 24px; }
-  .workspace-main { gap: 22px; }
-  .workspace-sidebar { padding: 16px; border-radius: 13px; gap: 16px; grid-template-columns: minmax(90px,1fr) minmax(135px,1.2fr); }
-  .avatar-competencia { width: 33px; height: 35px; border-radius: 9px; font-size: 12px; }
-  .identidad-competencia { gap: 9px; }
-  .identidad-competencia h2 { font-size: 14px; }
-  .identidad-competencia .micro-etiqueta { font-size: 7px; letter-spacing: .7px; }
-  .workspace-sidebar label { font-size: 9px; gap: 6px; }
-  .workspace-sidebar:has(.selector-rol) .identidad-competencia { display: none; }
-  .workspace-sidebar:has(.selector-rol) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-  .aplicacion .workspace-sidebar select { min-height: 40px; font-size: 11px; padding: 8px 24px 8px 10px; }
-  .workspace-nav { padding-top: 13px; }
-  .workspace-nav button { font-size: 11px; gap: 8px; padding: 11px 10px; }
+  .workspace { gap: 12px; }
+  .workspace-main { gap: 16px; }
+  .workspace-sidebar { padding: 10px 12px; border-radius: 13px; gap: 8px 12px; grid-template-columns: minmax(0,1fr); }
+  .workspace-sidebar .identidad-competencia { display: none; }
+  .workspace-sidebar:has(.selector-rol) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .workspace-sidebar label { font-size: 10px; gap: 4px; }
+  .aplicacion .workspace-sidebar select { min-height: 40px; font-size: 12px; padding: 6px 24px 6px 10px; }
+  .workspace-nav { padding-top: 6px; }
+  .workspace-nav:empty { display: none; }
+  .workspace-nav button { font-size: 11px; min-height: 44px; gap: 8px; padding: 6px 10px; }
   .workspace-nav button > svg { width: 17px; }
-  .workspace-ubicacion { font-size: 8px; gap: 10px; letter-spacing: .7px; }
+  .workspace-ubicacion { font-size: 8px; gap: 10px; letter-spacing: .7px; padding: 0 0 8px; }
   .workspace-ubicacion > span > span { padding-inline: 5px; }
   .insignia-acceso { font-size: 8px; }
   .panel { padding: 21px 19px; border-radius: 14px; }
@@ -488,19 +530,19 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
   .contenido-acordeon { padding: 20px 17px; }
   .acciones-formulario { gap: 10px; margin-top: 22px; padding-top: 22px; }
   .acciones-formulario .boton { flex: 1 1 auto; }
-  .encabezado-detalle { align-items: flex-start; gap: 12px; }
-  .encabezado-detalle h1 { font-size: 27px; }
-  .acciones-detalle { flex-direction: column; gap: 12px; align-items: flex-end; }
-  .acciones-detalle .boton { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 8px; }
-  .resumen-detalle { padding: 18px 16px; }
-  .resumen-detalle .datos-fecha { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-  .datos-fecha > div + div { padding-left: 12px; }
+  .workspace-main:has(> .encabezado-detalle) { gap: 10px; }
+  .volver-fechas { min-height: 44px; margin-block: -4px; padding-inline: 0; background: transparent; border-color: transparent; }
+  .encabezado-detalle { align-items: center; gap: 12px; }
+  .encabezado-detalle .etiqueta { display: none; }
+  .encabezado-detalle h1 { font-size: 26px; margin: 0 0 3px; }
+  .acciones-detalle { flex-direction: column; gap: 3px; align-items: flex-end; }
+  .acciones-detalle .boton { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 8px; }
+  .resumen-detalle { padding: 10px 12px; }
+  .resumen-detalle .datos-fecha { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+  .datos-fecha > div + div { padding-left: 8px; }
   .datos-fecha dt { font-size: 8px; letter-spacing: .4px; }
-  .datos-fecha dd { font-size: 12px; overflow-wrap: anywhere; }
-  .datos-fecha dd small { display: block; font-size: 8px; margin-top: 4px; }
-  .navegacion-fecha { margin: 0; padding: 5px; border-radius: 10px; }
-  .navegacion-fecha button { font-size: 11px; min-height: 43px; padding-inline: 13px; gap: 7px; }
-  .navegacion-fecha button > svg { width: 15px; }
+  .datos-fecha dd { margin-top: 2px; font-size: 12px; overflow-wrap: anywhere; }
+  .datos-fecha dd small { display: block; font-size: 9px; }
   .cabecera-inscripciones,.cabecera-sorteo,.cabecera-clasificatorias,.cabecera-resultados-clasi,.cabecera-eliminatorias,.cabecera-jurados { flex-direction: row; align-items: flex-start; gap: 15px; }
   :is(.cabecera-inscripciones,.cabecera-sorteo,.cabecera-clasificatorias,.cabecera-resultados-clasi,.cabecera-eliminatorias,.cabecera-jurados) > .boton { width: auto; flex-shrink: 0; font-size: 10px; gap: 6px; padding: 8px 10px; }
   :is(.cabecera-inscripciones,.cabecera-sorteo,.cabecera-clasificatorias,.cabecera-resultados-clasi,.cabecera-eliminatorias,.cabecera-jurados) > .boton svg { width: 13px; }

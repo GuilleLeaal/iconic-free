@@ -212,7 +212,7 @@ test('el vencimiento en una presentación conserva la página pública y avisa a
 });
 
 for (const tipo of ['automático', 'manual']) {
-  test(`el cierre ${tipo} demorado no borra el ingreso nuevo`, async ({ page }) => {
+  test(`el cierre ${tipo} demorado no borra el ingreso nuevo`, async ({ page, isMobile }) => {
     const fixture = await prepare(page);
     const tokenAnterior = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).access_token, storageKey);
     let cierre: Route | undefined;
@@ -221,8 +221,10 @@ for (const tipo of ['automático', 'manual']) {
       cierre = route;
     });
 
-    if (tipo === 'manual') await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
-    else await page.clock.fastForward(60 * minute + 1000);
+    if (tipo === 'manual') {
+      if (isMobile) await page.getByRole('button', { name: 'Cuenta', exact: true }).click();
+      await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    } else await page.clock.fastForward(60 * minute + 1000);
 
     await expect.poll(() => cierre?.request().headers().authorization).toBe(`Bearer ${tokenAnterior}`);
     await fixture.login();

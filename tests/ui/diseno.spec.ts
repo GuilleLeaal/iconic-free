@@ -216,6 +216,44 @@ test('recorrido visual: fechas, operación, configuración, cuentas y planillas'
  expect(errores).toEqual([]);
 });
 
+test('a 320 px todas las pestañas quedan a mano y conservan el historial', async ({ page, isMobile }, testInfo) => {
+ test.skip(!isMobile);
+ await page.setViewportSize({ width: 320, height: 700 });
+ await escenario(page);
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await expect(page.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
+
+ const nav = page.getByRole('navigation', { name: 'Organización de la fecha' });
+ const botones = nav.getByRole('button');
+ await expect(botones).toHaveText(['Inscripciones', 'Sorteos', 'Clasificatorias', 'Resultados', 'Eliminatorias', 'Configuración']);
+ await expect(nav.getByRole('button', { name: 'Inscripciones', exact: true })).toHaveAttribute('aria-current', 'page');
+ await page.getByRole('banner').scrollIntoViewIfNeeded();
+ const cajaNav = (await nav.boundingBox())!;
+ expect(cajaNav.y + cajaNav.height).toBeLessThan(700);
+ for (const boton of await botones.all()) {
+  const caja = (await boton.boundingBox())!;
+  expect(caja.x).toBeGreaterThanOrEqual(cajaNav.x);
+  expect(caja.x + caja.width).toBeLessThanOrEqual(cajaNav.x + cajaNav.width);
+  expect(caja.height).toBeGreaterThanOrEqual(44);
+ }
+ expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+ await page.screenshot({ path: testInfo.outputPath('panel-320.png') });
+
+ const resultados = nav.getByRole('button', { name: 'Resultados', exact: true });
+ const configuracion = nav.getByRole('button', { name: 'Configuración', exact: true });
+ await resultados.click();
+ await expect(page.getByRole('heading', { name: 'Resultados de clasificatorias', exact: true })).toBeVisible();
+ await nav.evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top + 120));
+ await expect.poll(async () => (await nav.boundingBox())?.y).toBe(0);
+ await configuracion.click();
+ await expect(configuracion).toHaveAttribute('aria-current', 'page');
+ await expect(page.getByRole('heading', { name: 'Configuración de la fecha', exact: true })).toBeInViewport();
+ await page.goBack();
+ await expect(resultados).toHaveAttribute('aria-current', 'page');
+ await page.goForward();
+ await expect(configuracion).toHaveAttribute('aria-current', 'page');
+});
+
 test('pantalla de acceso legible y sin desbordes',async({page},testInfo)=>{
  await page.goto('/login');
  await expect(page.getByRole('button',{name:'Ingresar',exact:true})).toBeVisible();

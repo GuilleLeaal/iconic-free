@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import type { FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Check, LoaderCircle, LogOut, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, LoaderCircle, LogOut, UserRound } from "lucide-react";
 import { supabase, enlaceVencido } from "./lib/supabase";
 import { useAuth } from "./hooks/useAuth";
 import { useSessionTimeout } from "./hooks/useSessionTimeout";
@@ -22,6 +22,66 @@ function Marca() {
     <div className="marca" aria-label="Competencias de freestyle de Uruguay">
       <span className="marca-icono" aria-hidden="true"><img src={logoGoldTransparent} alt="" width={1261} height={1247} /></span>
       <span className="marca-textos"><span className="marca-nombre">COMPETENCIAS</span><span className="marca-subtitulo">FREESTYLE · URUGUAY</span></span>
+    </div>
+  );
+}
+
+function AccionesCuenta({ onCuenta, onSalir }: { onCuenta?: () => void; onSalir: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const controles = useRef<HTMLDivElement>(null);
+  const disparador = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!abierto) return;
+
+    function cerrarFuera(event: PointerEvent) {
+      if (event.target instanceof Node && !controles.current?.contains(event.target)) setAbierto(false);
+    }
+
+    document.addEventListener('pointerdown', cerrarFuera);
+    return () => document.removeEventListener('pointerdown', cerrarFuera);
+  }, [abierto]);
+
+  function cerrarMenu() {
+    if (abierto) disparador.current?.focus();
+    setAbierto(false);
+  }
+
+  return (
+    <div
+      className="controles-cuenta"
+      ref={controles}
+      onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setAbierto(false);
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || !abierto) return;
+        event.stopPropagation();
+        cerrarMenu();
+      }}
+    >
+      <button
+        type="button"
+        className="boton boton-secundario cuenta-movil"
+        ref={disparador}
+        aria-expanded={abierto}
+        aria-controls="acciones-cuenta"
+        onClick={() => setAbierto(actual => !actual)}
+      >
+        <UserRound size={16} aria-hidden="true" />
+        Cuenta
+        <ChevronDown size={13} aria-hidden="true" />
+      </button>
+      <div className="acciones-cuenta" id="acciones-cuenta">
+        {onCuenta && <button type="button" className="boton boton-secundario" onClick={() => { cerrarMenu(); onCuenta(); }}>
+          <UserRound size={17} aria-hidden="true" />
+          Mi cuenta
+        </button>}
+        <button type="button" className="boton boton-secundario" onClick={() => { cerrarMenu(); onSalir(); }}>
+          <LogOut size={17} aria-hidden="true" />
+          Cerrar sesión
+        </button>
+      </div>
     </div>
   );
 }
@@ -223,13 +283,10 @@ export default function App() {
       <header className="cabecera">
         <Marca />
         <span className="cabecera-leyenda">Gestión de competencias</span>
-        <div className="acciones-cuenta">
-        {perfil && !requierePassword && <button className="boton boton-secundario" onClick={() => setMiCuenta(actual => !actual)}><UserRound size={17} />Mi cuenta</button>}
-        <button className="boton boton-secundario" onClick={() => { setMiCuenta(false); sessionTimeout.signOut(); }}>
-          <LogOut size={17} aria-hidden="true" />
-          Cerrar sesión
-        </button>
-        </div>
+        <AccionesCuenta
+          onCuenta={perfil && !requierePassword ? () => setMiCuenta(actual => !actual) : undefined}
+          onSalir={() => { setMiCuenta(false); sessionTimeout.signOut(); }}
+        />
       </header>
 
       <main className="contenido" id="contenido-principal">

@@ -42,14 +42,32 @@ async function preparar(page:Page,{global=true,falloBorrado=false,invitacion=fal
  return {borrados,competenciasBorradas,errores};
 }
 
-test('mi cuenta valida nombre duplicado y actualiza el nombre visible',async({page},testInfo)=>{
+test('mi cuenta valida nombre duplicado y actualiza el nombre visible',async({page,isMobile},testInfo)=>{
  const {errores}=await preparar(page);
- await page.getByRole('button',{name:'Mi cuenta',exact:true}).click();
+ const menu=page.getByRole('button',{name:'Cuenta',exact:true});
+ const miCuenta=page.getByRole('button',{name:'Mi cuenta',exact:true});
+ if(isMobile) {
+  await expect(menu).toHaveAttribute('aria-expanded','false');
+  await expect(miCuenta).toBeHidden();
+  await menu.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded','true');
+  await expect(page.getByRole('button',{name:'Cerrar sesión',exact:true})).toBeVisible();
+  await miCuenta.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(miCuenta).toBeHidden();
+  await menu.click();
+  await page.locator('.cabecera .marca').click();
+  await expect(menu).toHaveAttribute('aria-expanded','false');
+  await menu.click();
+ }
+ await miCuenta.click();
+ if(isMobile) await expect(menu).toHaveAttribute('aria-expanded','false');
  await page.getByLabel('Nombre de usuario',{exact:true}).fill('ocupado');await page.getByRole('button',{name:'Guardar nombre de usuario'}).click();
  await expect(page.getByRole('alert')).toContainText('ya está en uso');
  await page.getByLabel('Nombre de usuario',{exact:true}).fill('Luna_UY');await page.getByRole('button',{name:'Guardar nombre de usuario'}).click();
  await expect(page.locator('.workspace-cuenta strong')).toHaveText('luna_uy');
- await page.getByRole('button',{name:'Mi cuenta',exact:true}).click();await expect(page.getByLabel('Nombre de usuario',{exact:true})).toHaveValue('luna_uy');
+ if(isMobile) await menu.click();
+ await miCuenta.click();await expect(page.getByLabel('Nombre de usuario',{exact:true})).toHaveValue('luna_uy');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:testInfo.outputPath('mi-cuenta.png'),fullPage:true});expect(errores).toEqual([]);
 });
@@ -88,12 +106,14 @@ test('organización no tiene controles de borrado global',async({page})=>{
  await expect(page.getByRole('button',{name:/Eliminar definitivamente/})).toHaveCount(0);
 });
 
-test('aceptar invitación permite elegir usuario y contraseña',async({page})=>{
+test('aceptar invitación permite elegir usuario y contraseña',async({page,isMobile})=>{
  const {errores}=await preparar(page,{invitacion:true});
  await expect(page.getByRole('heading',{name:'Preparar tu acceso personal'})).toBeVisible();
  await page.getByLabel('Nombre de usuario',{exact:true}).fill('jurado_nuevo');
  await page.getByLabel('Nueva contraseña',{exact:true}).fill('nueva-password');await page.getByLabel('Repetir contraseña',{exact:true}).fill('nueva-password');
  await page.getByRole('button',{name:'Guardar y continuar',exact:true}).click();
+ await expect(page.locator('.workspace-cuenta strong')).toHaveText('jurado_nuevo');
+ if(isMobile) await page.getByRole('button',{name:'Cuenta',exact:true}).click();
  await expect(page.getByRole('button',{name:'Mi cuenta',exact:true})).toBeVisible();
- await expect(page.locator('.workspace-cuenta strong')).toHaveText('jurado_nuevo');expect(errores).toEqual([]);
+ expect(errores).toEqual([]);
 });
