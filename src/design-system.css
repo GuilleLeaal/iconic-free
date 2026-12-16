@@ -248,23 +248,33 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
 .resumen-sorteo,.resumen-clasificatorias,.resumen-resultados-clasi { border-color: var(--linea); background: #10161f; padding: 17px 20px; border-radius: 11px; gap: 14px; margin-block: 24px; font-size: 12px; line-height: 1.7; }
 .grilla-cruces,.grilla-tandas-clasi,.grilla-cruces-eliminatorias,.grilla-jurados { gap: 18px; }
 .tarjeta-cruce,.tanda-clasi,.cruce-eliminatoria,.apartado-jurados,.participante-planilla-jurado { background: #10161f; border-color: #303c4d; border-radius: 13px; padding: 22px; }
-.tarjeta-cruce h4,.cabecera-tanda-clasi h4,.cabecera-cruce-eliminatoria h4 { font-size: 13px; letter-spacing: .15px; }
+.tarjeta-cruce h4 { font-size: 13px; letter-spacing: .15px; }
+.estado-tarjeta-competencia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: var(--tono-estado, var(--secundario));
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.estado-tarjeta-competencia::before { content: ""; flex: 0 0 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .tarjeta-cruce ul li,.participantes-cruce li,.participantes-tanda-clasi li { border-color: #283344; padding-block: 14px; }
 .grupo-sorteo,.grupo-clasificatoria { margin-top: 30px; padding-top: 28px; border-color: var(--linea); }
 .grupo-clasificatoria > h3 { font-size: 19px; margin-bottom: 8px; }
 .grilla-tandas-clasi { margin-top: 22px; }
 .votaciones-tanda-clasi { border-color: var(--linea); font-size: 12px; }
 .votaciones-tanda-clasi li { gap: 14px; padding-block: 8px; }
-.tanda-clasi-abierta { border-color: #e4bd7740; }
 .selector-fases { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .selector-fases button { flex: 1 0 auto; min-height: 42px; padding: 10px 14px; font-size: 12px; background: #10161f; border-color: #344052; color: #9dacc0; }
 .selector-fases .fase-seleccionada { color: var(--acento); border-color: #e4bd7760; background: #e4bd770b; }
 .participantes-cruce li { min-height: 52px; }
 .participantes-cruce strong { font-size: 15px; font-weight: 600; }
-.participante-ganador,.resultado-cruce { color: var(--acento); }
 .confirmacion-cruce { gap: 12px; padding-top: 20px; border-color: var(--linea); }
-.campeon-eliminatorias { padding: 25px; gap: 18px; border-color: #e4bd7740; background: #e4bd770b; color: var(--acento); }
-.campeon-eliminatorias strong { font-size: 25px; letter-spacing: -.5px; }
 .tabla-resultados-clasi { border: 1px solid var(--linea); border-radius: 13px; overflow-x: auto; max-width: 100%; margin-top: 22px; }
 .tabla-resultados-clasi table { min-width: 620px; width: 100%; border-collapse: collapse; background: #111821; }
 .tabla-resultados-clasi th,.tabla-resultados-clasi td { padding: 18px; border-color: #283446; }

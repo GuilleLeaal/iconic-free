@@ -99,8 +99,13 @@
   background: #111113;
 }
 
-.cruce-eliminatoria-resuelto {
-  border-color: #393122;
+.cruce-eliminatoria[data-estado="por-disputar"] {
+  --tono-estado: var(--acento);
+  border-color: #e4bd7738;
+}
+
+.cruce-eliminatoria[data-estado="resuelto"] {
+  --tono-estado: var(--verde);
 }
 
 .cabecera-cruce-eliminatoria {
@@ -108,21 +113,18 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--linea);
 }
 
 .cabecera-cruce-eliminatoria h4 {
   margin: 0;
-  font-size: 14px;
-}
-
-.estado-cruce-eliminatoria {
-  color: #aaa49a;
-  font-size: 11px;
+  font-size: 15px;
 }
 
 .participantes-cruce {
-  margin: 16px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -132,7 +134,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  padding: 12px 10px;
   border-bottom: 1px solid #29292d;
 }
 
@@ -155,12 +157,15 @@
   overflow-wrap: anywhere;
 }
 
-.participante-ganador {
-  color: #d6b365;
+.participantes-cruce .participante-ganador {
+  border-bottom-color: transparent;
+  border-radius: 8px;
+  background: var(--acento-suave);
+  color: var(--acento);
 }
 
-.participante-ganador > svg {
-  flex-shrink: 0;
+.cruce-eliminatoria[data-estado="pase-libre"] .participantes-cruce svg {
+  color: var(--secundario);
 }
 
 .detalle-cruce {
@@ -171,9 +176,13 @@
 
 .resultado-cruce {
   margin: 16px 0 0;
-  color: #d6b365;
+  color: var(--secundario);
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.cruce-eliminatoria[data-estado="resuelto"] .resultado-cruce strong {
+  color: var(--acento);
 }
 
 .confirmacion-cruce {
@@ -209,17 +218,23 @@
 .campeon-eliminatorias {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   margin-top: 24px;
-  padding: 20px;
-  border: 1px solid #65522d;
+  padding: clamp(16px, 3vw, 25px);
+  border: 1px solid #e4bd7759;
+  border-inline-start: 3px solid var(--acento);
   border-radius: 12px;
-  background: rgb(214 179 101 / 8%);
-  color: #d6b365;
+  background: linear-gradient(110deg, #e4bd771a, var(--superficie-baja) 75%);
+  color: var(--acento);
 }
 
 .campeon-eliminatorias > svg {
-  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  padding: 10px;
+  border: 1px solid #e4bd7738;
+  border-radius: 11px;
+  background: var(--acento-suave);
 }
 
 .campeon-eliminatorias > div {
@@ -228,12 +243,17 @@
 
 .campeon-eliminatorias span {
   display: block;
-  margin-bottom: 5px;
-  font-size: 12px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
 }
 
 .campeon-eliminatorias strong {
-  font-size: 20px;
+  color: var(--texto);
+  font-size: clamp(21px, 4vw, 30px);
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 

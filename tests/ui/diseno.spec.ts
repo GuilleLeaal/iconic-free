@@ -12,6 +12,13 @@ const fechas=[fecha,{...fecha,id:'fecha-preparacion',nombre:'Encuentro en la pla
 const tandas=[0,1,2,3].map(i=>({id:'tanda-'+i,grupo_id:'grupo-a',numero:i+1,entradas:inscripciones.slice(i*3,i*3+3),retirados:[] as typeof inscripciones,estado:'finalizada',version:2,participantes_bloqueados:true}));
 const clasi={id:'clasi-a',fecha_id:fechaId,sorteo_id:'sorteo-a',estado:'finalizada',casillas:['Técnica','Respuesta','Puesta en escena'],clasifican:16};
 const sorteo={id:'sorteo-a',fecha_id:fechaId,vigente:true,creado_en:'2026-11-01',eliminatorias_aleatorias:true,plan:{version_algoritmo:2,tipo:'clasificatorias',total:12,integrantes_por_equipo:1,clasifican:16,fase_inicial:'octavos',grupos:[{nombre:'A',total:12,tandas:tandas.map(t=>({numero:t.numero,inscripciones:t.entradas}))}]}};
+const cruces = Array.from({ length: 8 }, (_, i) => ({
+ id: 'cruce-' + i, fecha_id: fechaId, sorteo_id: sorteo.id, fase: 'octavos', numero: i + 1,
+ entradas: i < 4 ? inscripciones.slice(i * 2, i * 2 + 2) : [inscripciones[i + 4]],
+ listo: true, estado: i === 0 || i >= 4 ? 'resuelto' : 'pendiente',
+ ganador_id: i === 0 ? inscripciones[0].id : i >= 4 ? inscripciones[i + 4].id : null,
+ resolucion: i === 0 ? 'manual' : i >= 4 ? 'automatica' : null, version: 1,
+}));
 
 async function escenario(page: Page, tandasFecha = tandas) {
  const user={id:usuario,email:'organizacion@prueba.local',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{},created_at:'2026-01-01'};
@@ -41,10 +48,7 @@ async function escenario(page: Page, tandasFecha = tandas) {
   }
   if(u.pathname.endsWith('/votaciones_clasificatorias')) return json(tandasFecha.filter(t=>t.entradas.length>0).flatMap(t=>[{tanda_id:t.id,jurado_id:usuario,estado:'finalizada'},{tanda_id:t.id,jurado_id:'j2',estado:'finalizada'}]));
   if(u.pathname.endsWith('/rpc/consultar_tandas_jurado')) return json({tandas:tandas.map(t=>({...t,estado:'en_curso',participantes_bloqueados:false})),votos:[]});
-  if(u.pathname.endsWith('/cruces_eliminatorias')) {
-   const cruces=Array.from({length:8},(_,i)=>({id:'cruce-'+i,fecha_id:fechaId,sorteo_id:sorteo.id,fase:'octavos',numero:i+1,entradas:i<4?inscripciones.slice(i*2,i*2+2):[inscripciones[i+4]],listo:true,estado:i===0||i>=4?'resuelto':'pendiente',ganador_id:i===0?inscripciones[0].id:i>=4?inscripciones[i+4].id:null,resolucion:i===0?'manual':i>=4?'automatica':null,version:1}));
-   return json(cruces,1);
-  }
+  if(u.pathname.endsWith('/cruces_eliminatorias')) return json(cruces,1);
   if(u.pathname.endsWith('/rpc/consultar_ranking_clasificatoria')) return json({clasificatoria_id:clasi.id,fecha_id:fechaId,estado:'finalizada',fecha_estado:'en_curso',clasifican:16,efectivos:12,puntuados:12,fase_inicial:'octavos',casillas:clasi.casillas,total:12,completos:12,lista_para_cerrar:true,jurados_consistentes:true,tandas_total:4,tandas_finalizadas:4,
    filas:inscripciones.map((e,i)=>({inscripcion_id:e.id,entrada:e,grupo:'A',tanda:Math.floor(i/3)+1,puesto:i+1,completa:true,puntos:23-i*.5,jurados_esperados:2,jurados_finalizados:2,detalle_jurados:[{jurado_id:usuario,nombre:'Eva',estado:'finalizada',total:12-i*.25},{jurado_id:'j2',nombre:'Julián',estado:'finalizada',total:11-i*.25}]})),corte:{puntos:null,directos:inscripciones.map(e=>e.id),empatados:[],cupos:4,requiere_desempate:false},version:'visual-1',cierre:{clasificados:inscripciones,ganadores_desempate:[],nota_desempate:null,cerrado_en:'2026-11-01'}});
   if(u.pathname.endsWith('/rpc/buscar_jurados_competencia')) return json({filas:[{id:usuario,nombre:'Eva'},{id:'j2',nombre:'Julián'}],hay_mas:false});
@@ -150,12 +154,19 @@ test('organización puede asignar un suplente solo para las planillas pendientes
  await expect(page.getByRole('button', { name: /Reemplazar a/ })).toHaveCount(0);
 });
 
-test('clasificatorias muestra los retiros y distingue una tanda cerrada por ausencias', async ({ page }) => {
- const [normal, parcial, vacia] = tandas;
+test('clasificatorias distingue tandas, avance de planillas y retiros', async ({ page, isMobile }, testInfo) => {
+ if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
+ const [normal, parcial, vacia, abierta] = tandas;
  await escenario(page, [
   normal,
   { ...parcial, entradas: parcial.entradas.slice(1), retirados: parcial.entradas.slice(0, 1) },
   { ...vacia, entradas: [], retirados: vacia.entradas },
+  { ...abierta, estado: 'en_curso' },
+ ]);
+ await responder(page, 'votaciones_clasificatorias', () => [
+  ...[normal, parcial].flatMap(tanda => [usuario, 'j2'].map(jurado_id => ({ tanda_id: tanda.id, jurado_id, estado: 'finalizada' }))),
+  { tanda_id: abierta.id, jurado_id: usuario, estado: 'finalizada' },
+  { tanda_id: abierta.id, jurado_id: 'j2', estado: 'borrador' },
  ]);
  await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
  await page.getByRole('button', { name: 'Clasificatorias', exact: true }).click();
@@ -163,6 +174,7 @@ test('clasificatorias muestra los retiros y distingue una tanda cerrada por ause
  const tandaNormal = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tanda 1', exact: true }) });
  await expect(tandaNormal.getByRole('heading', { name: 'Retirados por ausencia', exact: true })).toHaveCount(0);
  await expect(tandaNormal.getByText('2/2 planillas finalizadas', { exact: true })).toBeVisible();
+ await expect(tandaNormal.getByRole('progressbar', { name: 'Planillas finalizadas' })).toHaveJSProperty('position', 1);
 
  const tandaParcial = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tanda 2', exact: true }) });
  await expect(tandaParcial.locator('.cabecera-tanda-clasi').getByText('Finalizada', { exact: true })).toBeVisible();
@@ -174,7 +186,34 @@ test('clasificatorias muestra los retiros y distingue una tanda cerrada por ause
  await expect(tandaVacia.getByRole('heading', { name: 'Retirados por ausencia', exact: true })).toBeVisible();
  await expect(tandaVacia.locator('.retiros-tanda-clasi').getByRole('listitem')).toHaveText(['Eco', 'Lince', 'Cauce']);
  await expect(tandaVacia.getByText('0/2 planillas finalizadas', { exact: true })).toBeVisible();
+ await expect(tandaVacia.getByRole('progressbar')).toHaveJSProperty('position', 0);
+
+ const tandaAbierta = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tanda 4', exact: true }) });
+ await expect(tandaAbierta.getByText('Disponible', { exact: true })).toBeVisible();
+ await expect(tandaAbierta.getByRole('progressbar')).toHaveJSProperty('position', 0.5);
+ await expect(tandaAbierta.getByText('Borrador guardado', { exact: true })).toBeVisible();
  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+ await page.screenshot({ path: testInfo.outputPath('estados-clasificatorias.png'), fullPage: true });
+});
+
+test('eliminatorias destaca al ganador y al campeón, y distingue los pases libres', async ({ page, isMobile }, testInfo) => {
+ if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
+ await escenario(page);
+ await responder(page, 'cruces_eliminatorias', () => [...cruces, { ...cruces[0], id: 'cruce-final', fase: 'final' }]);
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await page.getByRole('button', { name: 'Eliminatorias', exact: true }).click();
+
+ const cruce = (numero: number) => page.getByRole('article').filter({ has: page.getByRole('heading', { name: `Cruce ${numero}`, exact: true }) });
+ await expect(cruce(1).getByText('Finalizado', { exact: true })).toBeVisible();
+ await expect(cruce(1).locator('.participante-ganador')).toHaveText('Luna');
+ await expect(cruce(2).getByText('Por disputar', { exact: true })).toBeVisible();
+ await expect(cruce(2).getByRole('combobox', { name: 'Ganador del cruce' })).toBeVisible();
+ await expect(cruce(5).getByText('Pase libre', { exact: true })).toBeVisible();
+ await expect(cruce(5).locator('.participante-ganador')).toHaveCount(0);
+ await expect(cruce(5).getByText('Avanza: Cauce')).toBeVisible();
+ await expect(page.getByRole('status').filter({ hasText: 'Campeón' })).toHaveText('CampeónLuna');
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+ await page.screenshot({ path: testInfo.outputPath('estados-eliminatorias.png'), fullPage: true });
 });
 
 test('recorrido visual: fechas, operación, configuración, cuentas y planillas',async({page},testInfo)=>{

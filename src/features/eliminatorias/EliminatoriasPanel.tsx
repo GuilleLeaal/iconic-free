@@ -23,6 +23,14 @@ const FASES: { id: FaseEliminatoria; nombre: string }[] = [
   { id: "final", nombre: "Final" },
 ];
 
+const ESTADOS_CRUCE = {
+  vacante: "Vacante",
+  resuelto: "Finalizado",
+  pendiente: "Esperando rivales",
+  "pase-libre": "Pase libre",
+  "por-disputar": "Por disputar",
+};
+
 type EstadoEliminatorias = Awaited<ReturnType<typeof cargarEliminatorias>>;
 
 function TarjetaCruce({
@@ -54,26 +62,18 @@ function TarjetaCruce({
     cruce.estado === "pendiente" &&
     cruce.entradas.length >= 2;
 
+  const estadoVisual = cruce.estado === "resuelto" && cruce.resolucion === "automatica"
+    ? "pase-libre"
+    : cruce.estado === "pendiente" && cruce.listo
+      ? "por-disputar"
+      : cruce.estado;
+
   return (
-    <article
-      className={`cruce-eliminatoria ${
-        cruce.estado === "resuelto" ? "cruce-eliminatoria-resuelto" : ""
-      }`}
-    >
-      <div className="cabecera-cruce-eliminatoria">
+    <article className="cruce-eliminatoria" data-estado={estadoVisual}>
+      <header className="cabecera-cruce-eliminatoria">
         <h4>Cruce {cruce.numero}</h4>
-        <span className="estado-cruce-eliminatoria">
-          {cruce.estado === "vacante"
-            ? "Vacante"
-            : cruce.estado === "resuelto"
-              ? cruce.resolucion === "automatica"
-                ? "Pase libre"
-                : "Finalizado"
-              : cruce.listo
-                ? "Por disputar"
-                : "Esperando rivales"}
-        </span>
-      </div>
+        <span className="estado-tarjeta-competencia">{ESTADOS_CRUCE[estadoVisual]}</span>
+      </header>
 
       {cruce.entradas.length > 0 ? (
         <ul className="participantes-cruce">
@@ -81,7 +81,7 @@ function TarjetaCruce({
             <li
               key={entrada.id}
               className={
-                entrada.id === cruce.ganador_id ? "participante-ganador" : ""
+                entrada === ganador && estadoVisual === "resuelto" ? "participante-ganador" : undefined
               }
             >
               <div>
@@ -94,8 +94,8 @@ function TarjetaCruce({
                 )}
               </div>
 
-              {entrada.id === cruce.ganador_id && (
-                <Check size={19} aria-label="Ganador" />
+              {entrada === ganador && (
+                <Check size={19} aria-label={estadoVisual === "pase-libre" ? "Avanza por pase libre" : "Ganador"} />
               )}
             </li>
           ))}

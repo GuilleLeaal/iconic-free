@@ -267,22 +267,33 @@ export default function ClasificatoriasPanel({
 
                       return (
                         <article
-                          className={`tanda-clasi ${
-                            tanda.estado === "en_curso"
-                              ? "tanda-clasi-abierta"
-                              : ""
-                          }`}
+                          className="tanda-clasi"
+                          data-estado={cerradaPorAusencias ? "ausencias" : tanda.estado}
                           key={tanda.id}
                         >
-                          <div className="cabecera-tanda-clasi">
-                            <h4>Tanda {tanda.numero}</h4>
+                          <header className="cabecera-tanda-clasi">
+                            <div className="titulo-tanda-clasi">
+                              <h4>Tanda {tanda.numero}</h4>
+                              <span className="estado-tarjeta-competencia">
+                                {cerradaPorAusencias
+                                  ? "Cerrada por ausencias"
+                                  : ESTADOS_TANDA[tanda.estado]}
+                              </span>
+                            </div>
 
-                            <span>
-                              {cerradaPorAusencias
-                                ? "Cerrada por ausencias"
-                                : ESTADOS_TANDA[tanda.estado]}
-                            </span>
-                          </div>
+                            {tanda.estado !== "pendiente" && (
+                              <div className="progreso-planillas-tanda">
+                                <p><strong>{terminados}/{jurados.length}</strong> planillas finalizadas</p>
+                                {jurados.length > 0 && (
+                                  <progress
+                                    aria-label="Planillas finalizadas"
+                                    value={terminados}
+                                    max={jurados.length}
+                                  />
+                                )}
+                              </div>
+                            )}
+                          </header>
 
                           {tanda.entradas.length > 0 && (
                             <ol className="participantes-tanda-clasi">
@@ -313,16 +324,11 @@ export default function ClasificatoriasPanel({
 
                           {tanda.estado !== "pendiente" && (
                             <div className="votaciones-tanda-clasi">
-                              <p>
-                                {terminados}/{jurados.length} planillas
-                                finalizadas
-                              </p>
-
                               <ul>
                                 {planillas.map(({ jurado, voto }) => (
                                     <li key={jurado.jurado_id}>
                                       <span>{jurado.nombre}</span>
-                                      <strong>
+                                      <strong data-estado={voto?.estado}>
                                         {voto?.estado === "finalizada"
                                           ? voto.jurado_id === jurado.jurado_id ? "Finalizada" : "Finalizada por el jurado anterior"
                                           : voto

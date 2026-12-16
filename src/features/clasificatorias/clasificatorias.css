@@ -108,25 +108,77 @@
 }
 
 .cabecera-tanda-clasi {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.titulo-tanda-clasi {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
 }
 
 .cabecera-tanda-clasi h4 {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.cabecera-tanda-clasi span {
-  color: #aaa49a;
-  font-size: 11px;
+.tanda-clasi[data-estado="en_curso"] {
+  --tono-estado: var(--acento);
+  border-color: #e4bd7750;
+}
+
+.tanda-clasi[data-estado="finalizada"] {
+  --tono-estado: var(--verde);
+}
+
+.tanda-clasi[data-estado="ausencias"] {
+  --tono-estado: var(--rojo);
+}
+
+.progreso-planillas-tanda {
+  display: grid;
+  gap: 7px;
+  color: var(--secundario);
+  font-size: 12px;
+}
+
+.progreso-planillas-tanda strong {
+  margin-right: 3px;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.progreso-planillas-tanda progress {
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--linea);
+}
+
+.progreso-planillas-tanda progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.progreso-planillas-tanda progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--tono-estado, var(--acento));
+}
+
+.progreso-planillas-tanda progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--tono-estado, var(--acento));
 }
 
 .participantes-tanda-clasi {
-  margin: 14px 0 0;
+  margin: 8px 0 0;
   padding-left: 22px;
 }
 
@@ -148,16 +200,18 @@
 }
 
 .retiros-tanda-clasi {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid #29292d;
-  color: #c8c5bf;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--linea);
+  border-radius: 9px;
+  background: #0c101666;
+  color: var(--secundario);
   font-size: 12px;
 }
 
 .retiros-tanda-clasi h5 {
   margin: 0 0 6px;
-  color: #d6b365;
+  color: #bdc7d5;
   font-size: inherit;
 }
 
@@ -208,10 +262,6 @@
   }
 }
 
-.tanda-clasi-abierta {
-  border-color: #65522d;
-}
-
 .abrir-tanda-clasi {
   width: 100%;
   min-height: 48px;
@@ -222,12 +272,6 @@
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid #29292d;
-}
-
-.votaciones-tanda-clasi > p {
-  margin: 0 0 10px;
-  color: #d6b365;
-  font-size: 12px;
 }
 
 .votaciones-tanda-clasi ul {
@@ -252,7 +296,11 @@
 }
 
 .votaciones-tanda-clasi li > strong {
-  color: #aaa49a;
+  color: var(--secundario);
   font-size: 11px;
   font-weight: 400;
+}
+
+.votaciones-tanda-clasi li > strong[data-estado="finalizada"] {
+  color: var(--verde);
 }
