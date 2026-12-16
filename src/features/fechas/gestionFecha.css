@@ -34,13 +34,13 @@
 }
 
 .navegacion-fecha .seccion-fecha-activa {
-  border-color: #544526;
-  background: rgb(214 179 101 / 9%);
-  color: #d6b365;
+  border-color: color-mix(in srgb, var(--acento) 32%, var(--fondo));
+  background: color-mix(in srgb, var(--acento) 9%, transparent);
+  color: var(--acento);
 }
 
 .navegacion-fecha button:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 2px;
 }
 

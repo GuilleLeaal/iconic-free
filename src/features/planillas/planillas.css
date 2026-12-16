@@ -54,10 +54,10 @@
 
 .planilla-pendiente {
   padding: 4px 8px;
-  border: 1px solid #393122;
+  border: 1px solid color-mix(in srgb, currentColor 19%, var(--fondo));
   border-radius: 6px;
-  color: #d6b365;
-  background: rgb(214 179 101 / 7%);
+  color: var(--tono-atencion, var(--acento));
+  background: color-mix(in srgb, currentColor 7%, transparent);
 }
 
 .editor-planilla fieldset {
@@ -116,7 +116,7 @@
   flex-shrink: 0;
   min-width: 42px;
   height: 48px;
-  color: #d6b365;
+  color: var(--acento);
   font-size: 13px;
   font-weight: 700;
 }
@@ -160,7 +160,7 @@
 
 .planillas-panel .boton:focus-visible,
 .lista-casillas input:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 

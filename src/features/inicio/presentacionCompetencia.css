@@ -1,3 +1,14 @@
+.inicio-publico--ficha .inicio-cabecera .inicio-acceso {
+  color: var(--identidad);
+  border-color: color-mix(in srgb, var(--identidad) 38%, transparent);
+  background: color-mix(in srgb, var(--identidad) 8%, transparent);
+}
+.inicio-publico--ficha .inicio-cabecera .inicio-acceso:hover {
+  border-color: var(--identidad);
+  background: color-mix(in srgb, var(--identidad) 16%, transparent);
+}
+.inicio-publico--ficha .inicio-cabecera a:focus-visible { outline-color: var(--identidad); }
+
 .competencia-presentacion {
   --ficha-fondo: #10110f;
   --ficha-texto: #f6f3ec;

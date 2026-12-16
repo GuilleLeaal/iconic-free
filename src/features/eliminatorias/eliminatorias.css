@@ -67,16 +67,16 @@
   border: 1px solid #343438;
   border-radius: 8px;
   background: #111113;
-  color: #aaa49a;
+  color: var(--secundario);
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
 .selector-fases .fase-seleccionada {
-  border-color: #d6b365;
-  background: rgb(214 179 101 / 8%);
-  color: #d6b365;
+  border-color: var(--acento);
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
+  color: var(--acento);
 }
 
 .titulo-fase-eliminatorias {
@@ -100,8 +100,8 @@
 }
 
 .cruce-eliminatoria[data-estado="por-disputar"] {
-  --tono-estado: var(--acento);
-  border-color: #e4bd7738;
+  --tono-estado: var(--tono-atencion, var(--acento));
+  border-color: color-mix(in srgb, var(--tono-estado) 22%, transparent);
 }
 
 .cruce-eliminatoria[data-estado="resuelto"] {
@@ -221,10 +221,10 @@
   gap: 16px;
   margin-top: 24px;
   padding: clamp(16px, 3vw, 25px);
-  border: 1px solid #e4bd7759;
+  border: 1px solid color-mix(in srgb, var(--acento) 35%, transparent);
   border-inline-start: 3px solid var(--acento);
   border-radius: 12px;
-  background: linear-gradient(110deg, #e4bd771a, var(--superficie-baja) 75%);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--acento) 10%, transparent), var(--superficie-baja) 75%);
   color: var(--acento);
 }
 
@@ -232,7 +232,7 @@
   width: 46px;
   height: 46px;
   padding: 10px;
-  border: 1px solid #e4bd7738;
+  border: 1px solid color-mix(in srgb, var(--acento) 22%, transparent);
   border-radius: 11px;
   background: var(--acento-suave);
 }
@@ -260,7 +260,7 @@
 .eliminatorias-panel .boton:focus-visible,
 .selector-fases button:focus-visible,
 .confirmacion-cruce select:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 
@@ -292,9 +292,9 @@
 .aviso-sorteo-fase {
   margin-bottom: 18px;
   padding: 18px;
-  border: 1px solid #393122;
+  border: 1px solid color-mix(in srgb, var(--tono-atencion, var(--acento)) 19%, var(--fondo));
   border-radius: 10px;
-  background: rgb(214 179 101 / 5%);
+  background: color-mix(in srgb, var(--tono-atencion, var(--acento)) 5%, transparent);
 }
 
 .aviso-sorteo-fase p {

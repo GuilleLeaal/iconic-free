@@ -52,7 +52,7 @@
 }
 
 .campo select:focus {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 2px;
 }
 
@@ -94,17 +94,17 @@
 }
 
 .tarjeta-fecha-superior > svg {
-  color: #d6b365;
+  color: var(--acento);
 }
 
 .estado-fecha {
   display: inline-flex;
   align-items: center;
   padding: 5px 10px;
-  border: 1px solid #3a3222;
+  border: 1px solid color-mix(in srgb, var(--acento) 19%, var(--fondo));
   border-radius: 999px;
-  background: #1c1912;
-  color: #d6b365;
+  background: color-mix(in srgb, var(--acento) 8%, var(--fondo));
+  color: var(--acento);
   font-size: 11px;
   font-weight: 600;
 }
@@ -142,7 +142,7 @@
 }
 
 .vacio-fechas > svg {
-  color: #d6b365;
+  color: var(--acento);
 }
 
 .vacio-fechas h2 {
@@ -159,7 +159,7 @@
 }
 
 .carga-fechas > svg {
-  color: #d6b365;
+  color: var(--acento);
 }
 
 .volver-fechas {

@@ -32,7 +32,7 @@
 
 .aviso-jurados {
   margin: 20px 0 0;
-  color: #aaa49a;
+  color: var(--secundario);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -83,15 +83,15 @@
   padding: 5px 9px;
   border: 1px solid #393438;
   border-radius: 7px;
-  color: #aaa49a;
+  color: var(--secundario);
   font-size: 12px;
   font-weight: 700;
 }
 
 .contador-jurados-completo {
-  border-color: #393122;
-  color: #d6b365;
-  background: rgb(214 179 101 / 7%);
+  border-color: color-mix(in srgb, var(--acento) 19%, var(--fondo));
+  color: var(--acento);
+  background: color-mix(in srgb, var(--acento) 7%, transparent);
 }
 
 .contador-jurados-excedido {
@@ -179,7 +179,7 @@
 
 .jurados-panel .boton:focus-visible,
 .asignar-jurado select:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 

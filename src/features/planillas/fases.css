@@ -28,11 +28,11 @@
 
 .desplegable-fase[open] > summary {
   border-bottom: 1px solid #29292d;
-  color: #d6b365;
+  color: var(--acento);
 }
 
 .desplegable-fase > summary:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
   border-radius: 10px;
 }
@@ -58,7 +58,7 @@
 
 .seccion-rondas > h4 {
   margin: 0 0 14px;
-  color: #d6b365;
+  color: var(--acento);
   font-size: 14px;
 }
 
@@ -115,7 +115,7 @@
 }
 
 .cabecera-ronda input:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 

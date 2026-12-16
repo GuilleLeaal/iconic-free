@@ -24,7 +24,7 @@
   flex-wrap: wrap;
   gap: 14px;
   margin: 24px 0;
-  color: #bdb8ae;
+  color: var(--secundario);
   font-size: 12px;
 }
 
@@ -60,7 +60,7 @@
 }
 
 .cabecera-cruce > span {
-  color: #d6b365;
+  color: var(--acento);
   font-size: 11px;
 }
 

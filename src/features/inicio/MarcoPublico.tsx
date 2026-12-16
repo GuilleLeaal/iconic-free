@@ -3,15 +3,17 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ArrowUpRight } from 'lucide-react';
 import logoPlataforma from '../../assets/brand/logo-gold-transparent.png';
+import type { CompetenciaPublica } from './competenciasPublicas';
 import './inicioPublico.css';
 
 const tituloGeneral = 'Competencias · Freestyle Uruguay';
 const descripcionGeneral = 'Competencias de freestyle en Uruguay. Conocé sus cuentas oficiales e ingresá para administrar fechas, inscripciones, jurados y resultados.';
 
-export default function MarcoPublico({ children, titulo = tituloGeneral, descripcion = descripcionGeneral }: {
+export default function MarcoPublico({ children, titulo = tituloGeneral, descripcion = descripcionGeneral, identidad }: {
   children: ReactNode;
   titulo?: string;
   descripcion?: string;
+  identidad?: CompetenciaPublica['identidad'];
 }) {
   const { pathname, hash } = useLocation();
 
@@ -32,7 +34,7 @@ export default function MarcoPublico({ children, titulo = tituloGeneral, descrip
   }, [titulo, descripcion]);
 
   return (
-    <div className="inicio-publico">
+    <div className={identidad ? `inicio-publico inicio-publico--ficha inicio-competencia--${identidad}` : 'inicio-publico'}>
       <a className="inicio-saltar" href="#inicio-contenido">Ir al contenido</a>
       <header className="inicio-cabecera inicio-ancho">
         <Link className="inicio-marca" to="/" aria-label="Competencias de freestyle · Inicio">

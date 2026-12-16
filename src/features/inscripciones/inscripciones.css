@@ -126,8 +126,8 @@
 
 .buscador-inscripciones input:focus {
   outline: none;
-  border-color: #d6b365;
-  box-shadow: 0 0 0 3px rgb(214 179 101 / 12%);
+  border-color: var(--acento);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 12%, transparent);
 }
 
 .icono-busqueda-inscripciones {
@@ -164,7 +164,7 @@
 .limpiar-busqueda-inscripciones:focus-visible,
 .inscripciones-panel .boton:focus-visible,
 .opcion-retirados input:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 
@@ -184,7 +184,7 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: #d6b365;
+  accent-color: var(--acento);
 }
 
 .inscripciones-vacias {
@@ -232,9 +232,9 @@
   min-width: 35px;
   height: 35px;
   padding: 0 7px;
-  border: 1px solid #393122;
+  border: 1px solid color-mix(in srgb, var(--acento) 19%, var(--fondo));
   border-radius: 9px;
-  color: #d6b365;
+  color: var(--acento);
   font-size: 12px;
   font-weight: 700;
 }
@@ -275,7 +275,7 @@
 .texto-retirado {
   display: inline-block;
   margin-top: 6px;
-  color: #aaa49a;
+  color: var(--secundario);
   font-size: 11px;
 }
 
@@ -302,8 +302,8 @@
 .editor-inscripcion {
   margin-top: 24px;
   padding: 24px 0;
-  border-top: 1px solid #393122;
-  border-bottom: 1px solid #393122;
+  border-top: 1px solid color-mix(in srgb, var(--acento) 19%, var(--fondo));
+  border-bottom: 1px solid color-mix(in srgb, var(--acento) 19%, var(--fondo));
 }
 
 .editor-inscripcion h3 {

@@ -36,7 +36,7 @@ export default function PresentacionCompetencia() {
   if (!competencia) return <PaginaPublicaNoEncontrada />;
 
   return (
-    <MarcoPublico titulo={`${competencia.nombre} · Freestyle Uruguay`} descripcion={competencia.descripcion}>
+    <MarcoPublico titulo={`${competencia.nombre} · Freestyle Uruguay`} descripcion={competencia.descripcion} identidad={competencia.identidad}>
       <article className={`competencia-presentacion inicio-competencia--${competencia.identidad}`}>
         <nav className="competencia-migas" aria-label="Ubicación en el sitio"><Link to="/#competencias"><ArrowLeft size={15} aria-hidden="true" />Competencias</Link><span aria-hidden="true">/</span><span aria-current="page">{competencia.nombre}</span></nav>
 

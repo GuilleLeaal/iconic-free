@@ -289,7 +289,7 @@ function PlanillaJurado({
   if (!tanda) return <p className="espera-jurado">Seleccioná una tanda para puntuar.</p>;
   return (
     <div className="planilla-jurado">
-      <p className="estado-planilla-jurado">
+      <p className="estado-planilla-jurado" data-estado={finalizada ? "finalizada" : tanda.estado === "en_curso" ? "abierta" : "cerrada"}>
         Tanda {tanda.numero}
         {" · "}
         {finalizada

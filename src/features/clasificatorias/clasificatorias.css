@@ -56,10 +56,10 @@
 .resumen-clasificatorias {
   margin: 20px 0 0;
   padding: 16px;
-  border: 1px solid #393122;
+  border: 1px solid color-mix(in srgb, var(--acento) 19%, var(--fondo));
   border-radius: 10px;
-  background: rgb(214 179 101 / 5%);
-  color: #d6b365;
+  background: color-mix(in srgb, var(--acento) 5%, transparent);
+  color: var(--acento);
   font-size: 13px;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -128,8 +128,8 @@
 }
 
 .tanda-clasi[data-estado="en_curso"] {
-  --tono-estado: var(--acento);
-  border-color: #e4bd7750;
+  --tono-estado: var(--tono-atencion, var(--acento));
+  border-color: color-mix(in srgb, var(--tono-estado) 31%, transparent);
 }
 
 .tanda-clasi[data-estado="finalizada"] {
@@ -228,16 +228,16 @@
 
 .configuracion-clasificatorias > summary {
   padding: 16px;
-  border: 1px solid #393122;
+  border: 1px solid color-mix(in srgb, var(--acento) 19%, var(--fondo));
   border-radius: 10px;
-  color: #d6b365;
+  color: var(--acento);
   font-size: 14px;
   cursor: pointer;
 }
 
 .clasificatorias-panel .boton:focus-visible,
 .configuracion-clasificatorias > summary:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 

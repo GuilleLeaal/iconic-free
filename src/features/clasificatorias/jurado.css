@@ -35,7 +35,7 @@
   align-items: center;
   gap: 10px;
   margin-top: 20px;
-  color: #aaa49a;
+  color: var(--secundario);
   font-size: 13px;
 }
 
@@ -53,14 +53,14 @@
 .espera-jurado,
 .ayuda-planilla-jurado {
   margin: 18px 0 0;
-  color: #aaa49a;
+  color: var(--secundario);
   font-size: 13px;
   line-height: 1.7;
 }
 
 .estado-planilla-jurado {
   margin: 18px 0;
-  color: #d6b365;
+  color: var(--acento);
   font-size: 13px;
 }
 
@@ -120,7 +120,7 @@
 
 .total-planilla-jurado {
   margin: 16px 0 0;
-  color: #d6b365;
+  color: var(--acento);
   font-size: 12px;
 }
 
@@ -141,7 +141,7 @@
 
 .pagina-jurado .boton:focus-visible,
 .casillas-planilla-jurado input:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 
@@ -204,7 +204,7 @@
 }
 .pagina-jurado select:focus-visible,
 .alta-participante-clasi input:focus-visible {
-  outline: 2px solid #d6b365;
+  outline: 2px solid var(--acento);
   outline-offset: 3px;
 }
 .alta-participante-clasi {

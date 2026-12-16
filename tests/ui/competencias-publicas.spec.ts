@@ -28,6 +28,9 @@ for (const competencia of competencias) {
     await expect(instagram).toHaveAttribute('href', `https://www.instagram.com/${competencia.cuenta}/`);
     await expect(page.locator('.competencia-hero')).toHaveCSS('background-color', competencia.fondo);
     await expect(instagram).toHaveCSS('background-color', competencia.boton);
+    if (competencia.slug === 'antag-freestyle') {
+      await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true })).toHaveCSS('color', competencia.boton);
+    }
     await expect(page.getByRole('heading', { name: 'Canales oficiales', exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Otras competencias', exact: true }).getByRole('link')).toHaveCount(5);
     await expect(page.locator('.competencia-acerca-texto > p').first()).toBeVisible();

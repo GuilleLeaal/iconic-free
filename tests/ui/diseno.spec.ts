@@ -113,6 +113,7 @@ test('cambiar la competencia desde una fecha abre el listado del nuevo contexto'
 });
 
 test('el dashboard cambia de logo y paleta entre competencias, fechas y planillas', async ({ page, isMobile }, testInfo) => {
+ test.setTimeout(60000);
  if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
  const marcas = [
   { id: competencia, nombre: 'Iconic', marca: 'iconic', color: 'rgb(237, 192, 90)' },
@@ -148,11 +149,27 @@ test('el dashboard cambia de logo y paleta entre competencias, fechas y planilla
  }
 
  const colorAntag = marcas.at(-1)!.color;
+ const textoNeutro = 'rgb(238, 240, 245)';
+ const estadoPositivo = 'rgb(149, 213, 180)';
  await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
  await expect(page.getByRole('button', { name: 'Inscripciones', exact: true })).toHaveCSS('color', colorAntag);
  await page.screenshot({ path: testInfo.outputPath('antag-fecha.png'), fullPage: true });
+ const secciones = page.getByRole('navigation', { name: 'Organización de la fecha' });
+ const sorteos = secciones.getByRole('button', { name: 'Sorteos', exact: true });
+ await sorteos.click();
+ await expect(sorteos).toHaveCSS('color', colorAntag);
+ await expect(page.getByText('Sorteo guardado', { exact: true })).toHaveCSS('color', 'rgb(174, 186, 205)');
+ await secciones.getByRole('button', { name: 'Clasificatorias', exact: true }).click();
+ await expect(page.locator('.resumen-clasificatorias')).toHaveCSS('color', colorAntag);
+ await secciones.getByRole('button', { name: 'Resultados', exact: true }).click();
+ await expect(page.locator('.puntos-ranking').first()).toHaveCSS('color', colorAntag);
+ await expect(page.getByText('Clasificado', { exact: true }).first()).toHaveCSS('color', estadoPositivo);
+ await secciones.getByRole('button', { name: 'Eliminatorias', exact: true }).click();
+ await expect(page.locator('.participante-ganador').first()).toHaveCSS('color', colorAntag);
+ await expect(page.getByText('Por disputar', { exact: true }).first()).toHaveCSS('color', textoNeutro);
  await page.getByRole('combobox', { name: 'Actuar como', exact: true }).selectOption('jurado');
  await expect(page.getByRole('spinbutton').first()).toBeEditable();
+ await expect(page.locator('.estado-planilla-jurado')).toHaveCSS('color', textoNeutro);
  await expect(page.getByRole('button', { name: 'Finalizar planilla', exact: true })).toHaveCSS('background-color', colorAntag);
  await expect.poll(async () => await avatar.locator('img').getAttribute('src') === logosPublicos.get('antag')).toBe(true);
  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
