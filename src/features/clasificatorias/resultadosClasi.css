@@ -86,6 +86,13 @@
   max-width: 360px;
   overflow-wrap: anywhere;
 }
+.alias-ranking {
+  display: block;
+  color: var(--texto);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
 .tabla-resultados-clasi small {
   display: block;
   margin-top: 5px;
@@ -98,6 +105,52 @@
   color: #d6b365;
   font-weight: 700;
   white-space: nowrap;
+}
+.tabla-resultados-clasi :is(.columna-puntos-ranking, .puntos-ranking) {
+  text-align: right;
+}
+.estado-ranking-texto {
+  color: #cbd6e4;
+  font-weight: 600;
+}
+.estado-ranking-cupo {
+  --tono-estado: var(--verde);
+}
+.estado-ranking-repechaje {
+  --tono-estado: var(--acento);
+}
+.tabla-resultados-clasi .separador-corte-ranking > td {
+  padding: 10px 18px;
+  background: var(--superficie-baja);
+}
+.linea-corte-ranking {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.linea-corte-ranking::before,
+.linea-corte-ranking::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e4bd7759;
+}
+.indicador-corte-ranking {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  color: var(--secundario);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.indicador-corte-ranking strong {
+  color: var(--acento);
+  font-variant-numeric: tabular-nums;
+}
+.corte-ranking-resumen {
+  margin-top: 16px;
 }
 .tabla-resultados-clasi details {
   font-weight: 400;
@@ -236,86 +289,5 @@
   }
   .cierre-clasis > .boton {
     white-space: normal;
-  }
-}
-
-@media (max-width: 640px) {
-  .tabla-resultados-clasi table {
-    display: block;
-    min-width: 0;
-  }
-  .tabla-resultados-clasi thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .tabla-resultados-clasi tbody {
-    display: grid;
-    gap: 12px;
-    padding: 12px;
-  }
-  .tabla-resultados-clasi tbody tr {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    gap: 10px 8px;
-    padding: 12px;
-    border: 1px solid #29292d;
-    border-radius: 8px;
-  }
-  .tabla-resultados-clasi tbody tr > * {
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(1) {
-    grid-column: 1;
-    grid-row: 1;
-    color: #aaa49a;
-    font-size: 12px;
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(2) {
-    grid-column: 2;
-    grid-row: 1;
-    min-width: 0;
-    max-width: none;
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(3) {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    font-size: 12px;
-    color: #aaa49a;
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(3)::before {
-    content: "Clasis ";
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(3) small {
-    display: inline;
-    margin-left: 8px;
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(4) {
-    grid-column: 3;
-    grid-row: 1;
-    max-width: 100px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    font-size: 18px;
-    text-align: right;
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(4)::before {
-    content: "Puntos";
-    display: block;
-    font-size: 10px;
-    color: #aaa49a;
-    font-weight: 400;
-    margin-bottom: 3px;
-  }
-  .tabla-resultados-clasi tbody tr > :nth-child(5) {
-    grid-column: 2 / -1;
-    grid-row: 3;
-    font-size: 12px;
   }
 }

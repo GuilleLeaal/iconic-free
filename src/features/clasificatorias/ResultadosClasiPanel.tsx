@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Check, LoaderCircle, RefreshCw, ArrowRight } from "lucide-react";
 import type { Fecha } from "../fechas/fechasService";
 import {
@@ -286,6 +286,26 @@ export default function ResultadosClasiPanel({
           nombre.toLocaleLowerCase("es").includes(texto),
         ),
     ) ?? [];
+  const filasVisibles = filas.slice(0, visibles);
+  const puntosCorte = ranking && (ranking.lista_para_cerrar || ranking.cierre)
+    ? ranking.corte.puntos ?? null
+    : null;
+  const corteEnRepechaje = ranking?.corte.requiere_desempate;
+  const filasEnCorte = puntosCorte === null
+    ? []
+    : ranking?.filas.filter((fila) => fila.puntos === puntosCorte) ?? [];
+  // Con empate la línea presenta a todo el grupo que comparte el puntaje.
+  const filaCorte = corteEnRepechaje ? filasEnCorte[0] : filasEnCorte.at(-1);
+  const indicadorCorte = puntosCorte === null ? null : (
+    <span className="indicador-corte-ranking">
+      Corte <strong>{formatoPuntos.format(puntosCorte)} puntos</strong>
+    </span>
+  );
+  const separadorCorte = (
+    <tr className="separador-corte-ranking">
+      <td colSpan={5}><div className="linea-corte-ranking">{indicadorCorte}</div></td>
+    </tr>
+  );
   const bloqueado = cargando || guardando || Boolean(errorCarga);
 
   return (
@@ -371,6 +391,9 @@ export default function ResultadosClasiPanel({
               placeholder="Nombre o alias"
             />
           </div>
+          {indicadorCorte && (!filaCorte || !filasVisibles.includes(filaCorte)) && (
+            <p className="corte-ranking-resumen">{indicadorCorte}</p>
+          )}
           <div
             className="tabla-resultados-clasi"
             role="region"
@@ -383,62 +406,70 @@ export default function ResultadosClasiPanel({
                   <th scope="col">Puesto</th>
                   <th scope="col">Participante</th>
                   <th scope="col">Grupo</th>
-                  <th scope="col">Puntos</th>
+                  <th scope="col" className="columna-puntos-ranking">Puntos</th>
                   <th scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>
-                {filas.slice(0, visibles).map((fila) => (
-                  <tr
-                    key={fila.inscripcion_id}
-                    className={
-                      estadoFila(fila, ranking) === "Repechaje"
-                        ? "fila-repechaje"
-                        : undefined
-                    }
-                  >
-                    <td className="puesto-ranking">{fila.puesto ?? "—"}</td>
-                    <th scope="row" className="participante-ranking">
-                      <span>{fila.entrada.nombre}</span>
-                      {fila.entrada.integrantes.length > 1 && fila.entrada.nombre !== fila.entrada.integrantes.join(' / ') && (
-                        <small>{fila.entrada.integrantes.join(" · ")}</small>
-                      )}
-                      <details>
-                        <summary>Ver jurados</summary>
-                        <ul>
-                          {fila.detalle_jurados.map((j) => (
-                            <li key={j.jurado_id}>
-                              <span>{j.nombre}</span>
-                              <strong>{j.total === null
-                                ? j.estado === "borrador"
-                                  ? "Borrador"
-                                  : j.estado === "finalizada" ? "Sin puntuar" : "Pendiente"
-                                : formatoPuntos.format(j.total)}</strong>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    </th>
-                    <td className="grupo-ranking">
-                      <span className="etiqueta-grupo-ranking" aria-hidden="true">Grupo </span>{fila.grupo}
-                      <small>Tanda {fila.tanda}</small>
-                    </td>
-                    <td className="puntos-ranking">
-                      <span className="etiqueta-puntos-ranking" aria-hidden="true">Puntos</span>
-                      {fila.puntos === null
-                        ? "—"
-                        : formatoPuntos.format(fila.puntos)}
-                    </td>
-                    <td className="estado-ranking">
-                      <span className="estado-ranking-texto">{estadoFila(fila, ranking)}</span>
-                      {fila.casillas_vacias && fila.puntos !== null && <small>Hay casillas sin puntuar</small>}
-                      <small>
-                        {fila.jurados_finalizados}/{fila.jurados_esperados}{" "}
-                        planillas
-                      </small>
-                    </td>
-                  </tr>
-                ))}
+                {filasVisibles.map((fila) => {
+                  const estado = estadoFila(fila, ranking);
+                  const repechaje = estado === "Repechaje";
+                  const dentroDelCupo = estado === "Clasificado" || estado === "Dentro del cupo";
+                  const claseEstado = repechaje
+                    ? "estado-tarjeta-competencia estado-ranking-repechaje"
+                    : dentroDelCupo
+                      ? "estado-tarjeta-competencia estado-ranking-cupo"
+                      : "estado-ranking-texto";
+
+                  return (
+                    <Fragment key={fila.inscripcion_id}>
+                      {fila === filaCorte && corteEnRepechaje && separadorCorte}
+                      <tr className={repechaje ? "fila-ranking fila-repechaje" : "fila-ranking"}>
+                        <td className="puesto-ranking">{fila.puesto ?? "—"}</td>
+                        <th scope="row" className="participante-ranking">
+                          <span className="alias-ranking">{fila.entrada.nombre}</span>
+                          {fila.entrada.integrantes.length > 1 && fila.entrada.nombre !== fila.entrada.integrantes.join(' / ') && (
+                            <small>{fila.entrada.integrantes.join(" · ")}</small>
+                          )}
+                          <details>
+                            <summary>Ver jurados</summary>
+                            <ul>
+                              {fila.detalle_jurados.map((j) => (
+                                <li key={j.jurado_id}>
+                                  <span>{j.nombre}</span>
+                                  <strong>{j.total === null
+                                    ? j.estado === "borrador"
+                                      ? "Borrador"
+                                      : j.estado === "finalizada" ? "Sin puntuar" : "Pendiente"
+                                    : formatoPuntos.format(j.total)}</strong>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        </th>
+                        <td className="grupo-ranking">
+                          <span className="etiqueta-grupo-ranking" aria-hidden="true">Grupo </span>{fila.grupo}
+                          <small>Tanda {fila.tanda}</small>
+                        </td>
+                        <td className="puntos-ranking">
+                          <span className="etiqueta-puntos-ranking" aria-hidden="true">Puntos</span>
+                          {fila.puntos === null
+                            ? "—"
+                            : formatoPuntos.format(fila.puntos)}
+                        </td>
+                        <td className="estado-ranking">
+                          <span className={claseEstado}>{estado}</span>
+                          {fila.casillas_vacias && fila.puntos !== null && <small>Hay casillas sin puntuar</small>}
+                          <small>
+                            {fila.jurados_finalizados}/{fila.jurados_esperados}{" "}
+                            planillas
+                          </small>
+                        </td>
+                      </tr>
+                      {fila === filaCorte && !corteEnRepechaje && separadorCorte}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

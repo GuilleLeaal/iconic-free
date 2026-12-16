@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page, Request } from '@playwright/test';
+import type { RankingClasi } from '../../src/features/clasificatorias/resultadosClasiService';
 
 // Escenario visual completo, aislado del proyecto remoto. Los nombres y datos
 // son fixtures; ninguna solicitud llega al Supabase real.
@@ -333,6 +334,75 @@ test('fecha creada vuelve al inicio y no hereda pestañas ni filtros anteriores'
  expect(new URL(page.url()).searchParams.has('vista')).toBe(false);
 });
 
+test('resultados marca el corte definido sin mezclar cupo, repechaje y clasificación', async ({ page, isMobile }, testInfo) => {
+ if (isMobile) await page.setViewportSize({ width: 320, height: 800 });
+ await escenario(page);
+
+ const puntajes = [23, 18.5, 18.5, 15, 8];
+ const filas = inscripciones.slice(0, puntajes.length).map((entrada, i) => ({
+  inscripcion_id: entrada.id, entrada, grupo: 'A', tanda: 1,
+  puesto: i === 2 ? 2 : i + 1, puntos: puntajes[i], completa: true,
+  jurados_esperados: 2, jurados_finalizados: 2, detalle_jurados: [],
+ }));
+ const conRepechaje: RankingClasi = {
+  clasificatoria_id: clasi.id, fecha_id: fechaId, estado: 'en_curso',
+  fecha_estado: 'en_curso', clasifican: 2, efectivos: 2, puntuados: filas.length,
+  fase_inicial: 'octavos', casillas: clasi.casillas, total: filas.length, completos: filas.length,
+  lista_para_cerrar: true, jurados_consistentes: true, tandas_total: 1, tandas_finalizadas: 1,
+  filas, corte: {
+   puntos: 18.5, directos: [filas[0].inscripcion_id], empatados: [filas[1].inscripcion_id, filas[2].inscripcion_id],
+   cupos: 1, requiere_desempate: true,
+  }, version: 'corte-repechaje', cierre: null,
+ };
+ let ranking: RankingClasi = {
+  ...conRepechaje, lista_para_cerrar: false,
+  corte: { puntos: null, directos: [], empatados: [], cupos: 2, requiere_desempate: false },
+ };
+ await responder(page, 'rpc/consultar_ranking_clasificatoria', () => ranking);
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await page.getByRole('navigation', { name: 'Organización de la fecha' }).getByRole('button', { name: 'Resultados', exact: true }).click();
+
+ const tabla = page.getByRole('region', { name: 'Tabla global' });
+ const corte = page.getByText('Corte 18,5 puntos', { exact: true });
+ const actualizar = page.getByRole('button', { name: 'Actualizar tabla', exact: true });
+ await expect(tabla.getByText('Provisional', { exact: true })).toHaveCount(5);
+ await expect(page.locator('.indicador-corte-ranking')).toHaveCount(0);
+
+ ranking = conRepechaje;
+ await actualizar.click();
+ await expect(tabla.locator('.separador-corte-ranking + .fila-ranking .alias-ranking')).toHaveText('Norte');
+ await expect(tabla.getByText('Dentro del cupo', { exact: true })).toHaveClass(/estado-ranking-cupo/);
+ await expect(tabla.getByText('Repechaje', { exact: true })).toHaveCount(2);
+ await expect(tabla.locator('.estado-ranking-repechaje')).toHaveCount(2);
+ await expect(corte).toHaveCount(1);
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+ await page.screenshot({ path: testInfo.outputPath('resultados-repechaje.png'), fullPage: true });
+
+ const buscador = page.getByLabel('Buscar participante o equipo', { exact: true });
+ await buscador.fill('Cero');
+ await expect(tabla.locator('.fila-ranking')).toHaveCount(1);
+ await expect(tabla.locator('.separador-corte-ranking')).toHaveCount(0);
+ await expect(corte).toBeVisible();
+ await buscador.fill('');
+
+ ranking = {
+  ...conRepechaje, estado: 'finalizada', version: 'corte-confirmado',
+  filas: filas.map((fila, i) => i === 2 ? { ...fila, puntos: 17, puesto: 3 } : fila),
+  corte: { ...conRepechaje.corte, empatados: [filas[1].inscripcion_id], requiere_desempate: false },
+  cierre: {
+   clasificados: inscripciones.slice(0, 2), ganadores_desempate: [],
+   nota_desempate: null, cerrado_en: '2026-11-21',
+  },
+ };
+ await actualizar.click();
+ await expect(tabla.locator('.fila-ranking:has(+ .separador-corte-ranking) .alias-ranking')).toHaveText('Norte');
+ await expect(tabla.getByText('Clasificado', { exact: true })).toHaveCount(2);
+ await expect(tabla.locator('.estado-ranking-cupo')).toHaveCount(2);
+ await expect(tabla.getByText('No clasificó', { exact: true })).toHaveCount(3);
+ await expect(corte).toHaveCount(1);
+ await page.screenshot({ path: testInfo.outputPath('resultados-confirmados.png'), fullPage: true });
+});
+
 test('resultados se ajustan al celular con equipos largos y detalle de cinco jurados',async({page},testInfo)=>{
  await escenario(page);
  const nombreLargo='LunaDelSurSinEspaciosParaComprobarElAncho / Norte de Montevideo / Cauce';
@@ -344,7 +414,9 @@ test('resultados se ajustan al celular con equipos largos y detalle de cinco jur
  await page.getByRole('button',{name:'Abrir Edición de noviembre',exact:true}).click();
  await page.getByRole('navigation',{name:'Organización de la fecha'}).getByRole('button',{name:'Resultados',exact:true}).click();
  const tabla=page.getByRole('region',{name:'Tabla global'});
- await expect(tabla.locator('tbody tr')).toHaveCount(12);
+ const filasRanking=tabla.locator('.fila-ranking');
+ await expect(filasRanking).toHaveCount(12);
+ await expect(tabla.getByText('Corte 0 puntos',{exact:true})).toBeVisible();
  await tabla.locator('summary').first().click();
  await expect(tabla.locator('details[open] li')).toHaveCount(5);
  for(const width of [320,393,640,760]) {
@@ -352,14 +424,14 @@ test('resultados se ajustan al celular con equipos largos y detalle de cinco jur
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(await tabla.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
   for(const fila of await tabla.locator('tbody tr').all()) expect(await fila.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
-  await expect(tabla.locator('tbody tr').first().locator('.puntos-ranking')).toContainText('59,75');
-  await expect(tabla.locator('tbody tr').nth(1).locator('.puntos-ranking')).toContainText('0');
-  await expect(tabla.locator('tbody tr').nth(2).locator('.estado-ranking')).toContainText('Sin puntuar');
-  if(width===393) await tabla.locator('tbody tr').first().screenshot({path:testInfo.outputPath('resultado-equipo-393.png')});
+  await expect(filasRanking.first().locator('.puntos-ranking')).toContainText('59,75');
+  await expect(filasRanking.nth(1).locator('.puntos-ranking')).toContainText('0');
+  await expect(filasRanking.nth(2).locator('.estado-ranking')).toContainText('Sin puntuar');
+  if(width===393) await filasRanking.first().screenshot({path:testInfo.outputPath('resultado-equipo-393.png')});
  }
  await page.setViewportSize({width:1280,height:900});
  expect(await tabla.locator('table').evaluate(e=>getComputedStyle(e).display)).toBe('table');
  await page.getByLabel('Buscar participante o equipo',{exact:true}).fill('LunaDelSur');
- await expect(tabla.locator('tbody tr')).toHaveCount(1);
- await expect(tabla.locator('tbody tr').first()).toContainText(nombreLargo);
+ await expect(filasRanking).toHaveCount(1);
+ await expect(filasRanking.first()).toContainText(nombreLargo);
 });
