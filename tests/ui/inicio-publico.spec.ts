@@ -34,7 +34,7 @@ test('carga inicial con marca, salida automática y sin repetirse al navegar', a
 test('reducir movimiento y un recurso pendiente no dejan el sitio bloqueado', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const pendientes: Route[] = [];
-  await page.route('**/logo-gold-transparent.png', route => { pendientes.push(route); });
+  await page.route(/\/logo-gold-transparent(?:-[\w-]+)?\.png$/, route => { pendientes.push(route); });
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('status', { name: 'Cargando el sitio', exact: true })).toBeVisible();
@@ -60,7 +60,7 @@ test('inicio público con identidades locales, orden editorial y páginas de pre
     return route.abort();
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Competencias de freestyleen Uruguay.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Competencias de freestyle en Uruguay.');
   await expect(page.getByRole('link', { name: 'Competencias de freestyle · Inicio' })).toBeVisible();
   await expect(page.getByLabel('Correo', { exact: true })).toHaveCount(0);
   const tarjetas = page.locator('.inicio-grilla > li');
@@ -79,6 +79,13 @@ test('inicio público con identidades locales, orden editorial y páginas de pre
   expect(errores).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('inicio-publico.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.getByRole('link', { name: 'Iniciar sesión', exact: true }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  for (const tarjeta of await tarjetas.all()) {
+    expect(await tarjeta.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  }
 });
 
 test('navegación pública, acceso directo y regreso al inicio', async ({ page }) => {
