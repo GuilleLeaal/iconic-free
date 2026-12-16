@@ -257,13 +257,13 @@ export default function ClasificatoriasPanel({
                         (voto) => voto.tanda_id === tanda.id,
                       );
 
-                      const terminados = jurados.filter((jurado) =>
-                        votos.some(
-                          (voto) =>
-                            voto.jurado_id === jurado.jurado_id &&
-                            voto.estado === "finalizada",
-                        ),
-                      ).length;
+                      const planillas = jurados.map((jurado) => ({
+                        jurado,
+                        voto: votos.find(voto => voto.estado === 'finalizada' &&
+                          (voto.cupo_id ?? voto.jurado_id) === (jurado.cupo_id ?? jurado.jurado_id))
+                          ?? votos.find(voto => voto.jurado_id === jurado.jurado_id),
+                      }));
+                      const terminados = planillas.filter(({ voto }) => voto?.estado === "finalizada").length;
 
                       return (
                         <article
@@ -319,25 +319,18 @@ export default function ClasificatoriasPanel({
                               </p>
 
                               <ul>
-                                {jurados.map((jurado) => {
-                                  const voto = votos.find(
-                                    (item) =>
-                                      item.jurado_id === jurado.jurado_id,
-                                  );
-
-                                  return (
+                                {planillas.map(({ jurado, voto }) => (
                                     <li key={jurado.jurado_id}>
                                       <span>{jurado.nombre}</span>
                                       <strong>
                                         {voto?.estado === "finalizada"
-                                          ? "Finalizada"
+                                          ? voto.jurado_id === jurado.jurado_id ? "Finalizada" : "Finalizada por el jurado anterior"
                                           : voto
                                             ? "Borrador guardado"
                                             : "Sin guardar"}
                                       </strong>
                                     </li>
-                                  );
-                                })}
+                                ))}
                               </ul>
                             </div>
                           )}

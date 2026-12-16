@@ -525,7 +525,7 @@ export default function JuradoPage({
       grupo.tandas.find((t) => t.id === anterior.tandaId) ??
       grupo.tandas.find(
         (t) =>
-          !grupo.votos.some(
+          t.estado === "en_curso" && !t.planilla_cubierta && !grupo.votos.some(
             (v) => v.tanda_id === t.id && v.estado === "finalizada",
           ),
       ) ??
@@ -633,7 +633,7 @@ export default function JuradoPage({
                     {seleccion.tandas.map((t) => (
                       <option key={t.id} value={t.id}>
                         Tanda {t.numero} · {t.entradas.length} inscripciones
-                        {seleccion.votos.some(
+                        {t.planilla_cubierta || seleccion.votos.some(
                           (v) =>
                             v.tanda_id === t.id && v.estado === "finalizada",
                         )
@@ -658,6 +658,9 @@ export default function JuradoPage({
                 {indice + 1} de {seleccion.tandas.length} tandas. Podés
                 puntuarlas en el orden que necesites.
               </p>
+              {tanda.planilla_cubierta ? (
+                <p className="espera-jurado">El jurado anterior ya finalizó esta planilla.</p>
+              ) : <>
               <AgregarParticipanteClasi
                 key={`alta:${juradoId}:${tanda.id}`}
                 datos={seleccion}
@@ -686,6 +689,7 @@ export default function JuradoPage({
                 onOcupado={setOcupado}
                 onBorradorSeguro={setBorradorSeguro}
               />
+              </>}
             </>
           ) : (
             <p className="espera-jurado">Este grupo no tiene tandas.</p>

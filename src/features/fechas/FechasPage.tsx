@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import {
@@ -246,6 +246,10 @@ export default function FechasPage() {
   const [filtroEstado, setFiltroEstado] = useState('');
   const eliminacionEnCurso = useRef(false);
 
+  const actualizarFecha = useCallback((actualizada: Fecha) => {
+    setFechas(actuales => actuales.map(fecha => fecha.id === actualizada.id ? actualizada : fecha));
+  }, []);
+
   useEffect(() => {
     let cancelado = false;
 
@@ -397,7 +401,7 @@ export default function FechasPage() {
                 </div>
               </dl>
             </section>
-            <GestionFecha key={`${seleccionada.id}:${seleccionada.configuracion_version}`} fecha={seleccionada} onConfiguracionActualizada={() => setIntento(i => i + 1)} />
+            <GestionFecha key={`${seleccionada.id}:${seleccionada.configuracion_version}`} fecha={seleccionada} onFechaActualizada={actualizarFecha} onConfiguracionActualizada={() => setIntento(i => i + 1)} />
           </>
         ) : (
           <section className="panel">

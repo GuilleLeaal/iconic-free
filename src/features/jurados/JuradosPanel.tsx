@@ -6,11 +6,14 @@ import {
   configurarJurado,
   listarAsignaciones,
   listarJurados,
+  listarJuradosReemplazables,
+  reemplazarJurado,
 } from "./juradosService";
 import type {
   ApartadoJurado,
   AsignacionJurado,
   JuradoDisponible,
+  JuradoReemplazable,
 } from "./juradosService";
 import "./jurados.css";
 
@@ -26,6 +29,8 @@ const APARTADOS: {
 export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
   const [jurados, setJurados] = useState<JuradoDisponible[]>([]);
   const [asignaciones, setAsignaciones] = useState<AsignacionJurado[]>([]);
+  const [reemplazables, setReemplazables] = useState<JuradoReemplazable[]>([]);
+  const [reemplazo, setReemplazo] = useState<AsignacionJurado | null>(null);
   const [selecciones, setSelecciones] = useState<
     Partial<Record<ApartadoJurado, string>>
   >({});
@@ -52,15 +57,17 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
       setErrorCarga("");
 
       try {
-        const [cuentas, asignados] = await Promise.all([
+        const [cuentas, asignados, pendientes] = await Promise.all([
           listarJurados(fecha.competencia_id, busqueda, pagina),
           listarAsignaciones(fecha.id),
+          fecha.estado === 'en_curso' ? listarJuradosReemplazables(fecha.id) : Promise.resolve([]),
         ]);
 
         if (!cancelado) {
           setJurados(cuentas.filas);
           setHayMas(cuentas.hay_mas);
           setAsignaciones(asignados);
+          setReemplazables(pendientes);
         }
       } catch (error) {
         if (!cancelado) {
@@ -80,22 +87,10 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
     return () => {
       cancelado = true;
     };
-  }, [fecha.id, fecha.competencia_id, intento, busqueda, pagina]);
+  }, [fecha.id, fecha.competencia_id, fecha.estado, intento, busqueda, pagina]);
 
-  async function cambiarAsignacion(
-    apartado: ApartadoJurado,
-    juradoId: string,
-    asignar: boolean,
-  ) {
-    if (
-      operacionEnCurso.current ||
-      cargando ||
-      errorCarga ||
-      !permiteCambios ||
-      !juradoId
-    ) {
-      return;
-    }
+  async function guardarCambio(apartado: ApartadoJurado, operacion: () => Promise<void>, mensaje: string) {
+    if (operacionEnCurso.current || cargando || errorCarga) return;
 
     operacionEnCurso.current = true;
     setGuardando(apartado);
@@ -106,14 +101,15 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
     setCargando(true);
 
     try {
-      await configurarJurado(fecha.id, juradoId, apartado, asignar);
+      await operacion();
 
       setSelecciones((actual) => ({
         ...actual,
         [apartado]: "",
       }));
 
-      setAviso(asignar ? "Jurado asignado." : "Asignación quitada.");
+      setReemplazo(null);
+      setAviso(mensaje);
     } catch (error) {
       setErrorAccion(
         error instanceof Error
@@ -127,6 +123,12 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
       setGuardando(null);
       operacionEnCurso.current = false;
     }
+  }
+
+  function cambiarAsignacion(apartado: ApartadoJurado, juradoId: string, asignar: boolean) {
+    if (!permiteCambios || !juradoId) return;
+    void guardarCambio(apartado, () => configurarJurado(fecha.id, juradoId, apartado, asignar),
+      asignar ? 'Jurado asignado.' : 'Asignación quitada.');
   }
 
   return (
@@ -151,7 +153,9 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
         </button>
       </div>
 
-      {!permiteCambios && (
+      {fecha.estado === 'en_curso' ? (
+        <p className="aviso-jurados">Podés reemplazar a un jurado sin acceso que tenga planillas pendientes. Se conservan sus planillas finalizadas.</p>
+      ) : !permiteCambios && (
         <p className="aviso-jurados">
           Las asignaciones quedan bloqueadas desde el inicio de clasis para conservar sus jurados y puntuaciones. Podés preparar vínculos para próximas fechas desde Administrar cuentas.
         </p>
@@ -252,6 +256,9 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
                         );
 
                         const nombre = cuenta?.nombre || asignacion.perfil?.nombre || "Cuenta no disponible";
+                        const puedeReemplazar = reemplazables.some(
+                          item => item.apartado === apartado.id && item.jurado_id === asignacion.jurado_id,
+                        );
 
                         return (
                           <li key={asignacion.id}>
@@ -273,16 +280,29 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
                                 Quitar
                               </button>
                             )}
+                            {puedeReemplazar && (
+                              <button type="button" className="boton boton-secundario"
+                                aria-label={`Reemplazar a ${nombre} de ${apartado.nombre}`}
+                                onClick={() => {
+                                  setReemplazo(asignacion);
+                                  setSelecciones(actual => ({ ...actual, [apartado.id]: '' }));
+                                }}>
+                                Reemplazar
+                              </button>
+                            )}
                           </li>
                         );
                       })}
                     </ul>
                   )}
 
-                  {permiteCambios && asignados.length < limite && (
+                  {((permiteCambios && asignados.length < limite) ||
+                    (reemplazo?.apartado === apartado.id && reemplazables.some(
+                      item => item.apartado === apartado.id && item.jurado_id === reemplazo.jurado_id,
+                    ))) && (
                     <div className="asignar-jurado">
                       <label htmlFor={`jurado-${fecha.id}-${apartado.id}`}>
-                        Agregar jurado
+                        {permiteCambios ? 'Agregar jurado' : 'Jurado suplente'}
                       </label>
 
                       <select
@@ -313,13 +333,20 @@ export default function JuradosPanel({ fecha }: { fecha: Fecha }) {
                         type="button"
                         className="boton boton-secundario"
                         disabled={!seleccionValida}
-                        onClick={() =>
-                          void cambiarAsignacion(apartado.id, seleccion, true)
-                        }
+                        onClick={() => {
+                          if (permiteCambios) {
+                            cambiarAsignacion(apartado.id, seleccion, true);
+                          } else if (reemplazo && window.confirm('¿Reemplazar al jurado para las planillas pendientes? Las finalizadas se conservan.')) {
+                            void guardarCambio(apartado.id,
+                              () => reemplazarJurado(fecha.id, apartado.id, reemplazo.jurado_id, seleccion),
+                              'Jurado reemplazado para las planillas pendientes.');
+                          }
+                        }}
                       >
                         <Plus size={17} aria-hidden="true" />
-                        Asignar
+                        {permiteCambios ? 'Asignar' : 'Confirmar reemplazo'}
                       </button>
+                      {!permiteCambios && <button type="button" className="boton boton-secundario" onClick={() => setReemplazo(null)}>Cancelar</button>}
                     </div>
                   )}
                 </section>

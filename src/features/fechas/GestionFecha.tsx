@@ -32,13 +32,16 @@ function esSeccion(valor: string | null): valor is Seccion {
   return SECCIONES.some((seccion) => seccion.id === valor);
 }
 
-export default function GestionFecha({ fecha, onConfiguracionActualizada }: { fecha: Fecha; onConfiguracionActualizada: () => void }) {
+export default function GestionFecha({ fecha, onFechaActualizada, onConfiguracionActualizada }: {
+  fecha: Fecha;
+  onFechaActualizada: (fecha: Fecha) => void;
+  onConfiguracionActualizada: () => void;
+}) {
   const [parametros, setParametros] = useSearchParams();
 
   const vista = parametros.get("vista");
   const seccion: Seccion = esSeccion(vista) && !(fecha.armado_clasis === 'manual' && vista === 'sorteos') ? vista : "inscripciones";
 
-  const [fechaActual, setFechaActual] = useState(fecha);
   const [bloqueado, setBloqueado] = useState(true);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -73,7 +76,7 @@ export default function GestionFecha({ fecha, onConfiguracionActualizada }: { fe
         }
 
         if (!cancelado) {
-          setFechaActual(resultadoFecha.data);
+          onFechaActualizada(resultadoFecha.data);
           setBloqueado(resultadoSorteo.data !== null);
         }
       } catch (errorCarga) {
@@ -94,7 +97,7 @@ export default function GestionFecha({ fecha, onConfiguracionActualizada }: { fe
     return () => {
       cancelado = true;
     };
-  }, [fecha.id, seccion, intento]);
+  }, [fecha.id, seccion, intento, onFechaActualizada]);
 
   function cambiarSeccion(destino: Seccion) {
     if (destino === seccion) return;
@@ -148,52 +151,52 @@ export default function GestionFecha({ fecha, onConfiguracionActualizada }: { fe
         </div>
       ) : (
         <>
-          {seccion === "inscripciones" && (fechaActual.armado_clasis === 'manual' && ['borrador', 'inscripciones'].includes(fechaActual.estado) ?
-            <ManualClasiPanel key={fechaActual.id} fecha={fechaActual} bloqueado={bloqueado} onContinue={() => cambiarSeccion('clasificatorias')} /> :
+          {seccion === "inscripciones" && (fecha.armado_clasis === 'manual' && ['borrador', 'inscripciones'].includes(fecha.estado) ?
+            <ManualClasiPanel key={fecha.id} fecha={fecha} bloqueado={bloqueado} onContinue={() => cambiarSeccion('clasificatorias')} /> :
             <InscripcionesPanel
-              key={fechaActual.id}
-              fecha={fechaActual}
+              key={fecha.id}
+              fecha={fecha}
               bloqueado={bloqueado}
             />
           )}
 
           {seccion === "sorteos" && (
             <SorteoPanel
-              key={`${fechaActual.id}:${fechaActual.estado}`}
-              fecha={fechaActual}
+              key={`${fecha.id}:${fecha.estado}`}
+              fecha={fecha}
               onBloqueoChange={setBloqueado}
             />
           )}
 
           {seccion === "clasificatorias" && (
             <ClasificatoriasPanel
-              key={fechaActual.id}
-              fecha={fechaActual}
-              onFechaActualizada={setFechaActual}
+              key={fecha.id}
+              fecha={fecha}
+              onFechaActualizada={onFechaActualizada}
             />
           )}
 
           {seccion === "resultados" && (
             <ResultadosClasiPanel
-              key={fechaActual.id}
-              fecha={fechaActual}
+              key={fecha.id}
+              fecha={fecha}
               onIrEliminatorias={() => cambiarSeccion("eliminatorias")}
             />
           )}
           {seccion === "eliminatorias" && (
             <EliminatoriasPanel
-              key={fechaActual.id}
-              fecha={fechaActual}
-              onFechaActualizada={setFechaActual}
+              key={fecha.id}
+              fecha={fecha}
+              onFechaActualizada={onFechaActualizada}
             />
           )}
           {seccion === 'configuracion' && <div className="configuracion-completa">
-            <ConfiguracionFecha fecha={fechaActual} onActualizar={onConfiguracionActualizada} />
+            <ConfiguracionFecha fecha={fecha} onActualizar={onConfiguracionActualizada} />
             <details className="acordeon"><summary><span>Jurados de clasificatorias<small>Asignaciones por grupo</small></span></summary>
-            <JuradosPanel fecha={fechaActual} />
+            <JuradosPanel fecha={fecha} />
             </details>
             <details className="acordeon"><summary><span>Casillas de puntuación<small>La planilla compartida de las clasificatorias</small></span></summary>
-            <PlanillasPanel fecha={fechaActual} />
+            <PlanillasPanel fecha={fecha} />
             </details>
 
           </div>}

@@ -19,6 +19,11 @@ export type AsignacionJurado = {
   perfil: { nombre: string };
 };
 
+export type JuradoReemplazable = {
+  jurado_id: string;
+  apartado: ApartadoJurado;
+};
+
 const TAMANO_PAGINA = 500;
 
 export async function listarJurados(competenciaId: string, busqueda: string, pagina: number): Promise<{ filas: JuradoDisponible[]; hay_mas: boolean }> {
@@ -76,4 +81,19 @@ export async function configurarJurado(
         : "No pudimos confirmar el cambio. Revisá las asignaciones actualizadas antes de reintentar.",
     );
   }
+}
+
+export async function listarJuradosReemplazables(fechaId: string): Promise<JuradoReemplazable[]> {
+  const { data, error } = await supabase.rpc('jurados_reemplazables_clasi', { p_fecha_id: fechaId });
+  if (error) throw new Error('No pudimos verificar qué jurados pueden ser reemplazados.');
+  return data ?? [];
+}
+
+export async function reemplazarJurado(
+  fechaId: string, apartado: ApartadoJurado, juradoId: string, reemplazoId: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('reemplazar_jurado_clasi', {
+    p_fecha_id: fechaId, p_apartado: apartado, p_jurado_id: juradoId, p_reemplazo_id: reemplazoId,
+  });
+  if (error) throw new Error(error.code === 'P0001' ? error.message : 'No pudimos confirmar el reemplazo. Revisá las asignaciones actualizadas.');
 }

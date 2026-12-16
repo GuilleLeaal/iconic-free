@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { supabase } from '../../lib/supabase';
 import FechasPage from '../fechas/FechasPage';
 import JuradoPage from '../clasificatorias/JuradoPage';
@@ -19,25 +20,47 @@ function readWorkspaceContext(userId: string): WorkspaceContext | null {
   } catch { return null; }
 }
 export default function Plataforma({ usuarioId, nombre }: { usuarioId: string; nombre: string }) {
+  const [parametros, setParametros] = useSearchParams();
   const [savedContext] = useState(() => readWorkspaceContext(usuarioId));
   const [accesos, setAccesos] = useState<Accesos | null>(null);
   const [seleccion, setSeleccion] = useState<Competencia | null>(null);
   const [rol, setRol] = useState<'organizacion' | 'jurado'>(savedContext?.role ?? 'organizacion');
   const [admin, setAdmin] = useState(savedContext?.admin ?? false);
   const [invitaciones, setInvitaciones] = useState<Invitacion[]>([]);
-  const [error, setError] = useState('');
+  const [errorAccesos, setErrorAccesos] = useState('');
+  const [errorInvitaciones, setErrorInvitaciones] = useState('');
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let vigente = true;
-    void Promise.all([supabase.rpc('mis_contextos'), supabase.rpc('mis_invitaciones')]).then(([contextos, invitaciones]) => {
-      if (!vigente) return;
-      if (contextos.error || invitaciones.error) { setError('No pudimos verificar tus accesos. Actualizá; comprobá que la instalación de la plataforma esté completa.'); setAccesos(null); return; }
-      setError(''); setAccesos(contextos.data); setInvitaciones(invitaciones.data);
-      setSeleccion(actual => {
-        const autorizado = contextos.data.competencias.find((c: Competencia) => c.id === (actual?.id ?? savedContext?.competitionId));
-        return autorizado ?? (contextos.data.administrador && actual ? actual : contextos.data.competencias[0] ?? null);
-      });
-    });
+    const actualizarAccesos = async () => {
+      try {
+        const { data, error } = await supabase.rpc('mis_contextos').abortSignal(AbortSignal.timeout(10000));
+        if (error || !data) throw error ?? new Error('Accesos inválidos.');
+        if (!vigente) return;
+        const contextos: Accesos = data;
+        setErrorAccesos('');
+        setAccesos(contextos);
+        setSeleccion(actual => {
+          const autorizado = contextos.competencias.find(c => c.id === (actual?.id ?? savedContext?.competitionId));
+          return autorizado ?? (contextos.administrador && actual ? actual : contextos.competencias[0] ?? null);
+        });
+      } catch {
+        if (vigente) setErrorAccesos('No pudimos actualizar tus accesos. Intentá nuevamente.');
+      }
+    };
+    const actualizarInvitaciones = async () => {
+      try {
+        const { data, error } = await supabase.rpc('mis_invitaciones').abortSignal(AbortSignal.timeout(10000));
+        if (error || !Array.isArray(data)) throw error ?? new Error('Invitaciones inválidas.');
+        if (!vigente) return;
+        setInvitaciones(data);
+        setErrorInvitaciones('');
+      } catch {
+        if (vigente) setErrorInvitaciones('No pudimos actualizar tus invitaciones.');
+      }
+    };
+    void actualizarAccesos();
+    void actualizarInvitaciones();
     return () => { vigente = false; };
   }, [revision, savedContext]);
   useEffect(() => {
@@ -53,7 +76,18 @@ export default function Plataforma({ usuarioId, nombre }: { usuarioId: string; n
     window.addEventListener('focus', refrescar);
     return () => { clearInterval(timer); window.removeEventListener('focus', refrescar); };
   }, []);
-  if (!accesos) return <section className="panel"><p role={error ? 'alert' : 'status'}>{error || 'Verificando competencias autorizadas…'}</p><button className="boton boton-secundario" onClick={() => setRevision(r => r + 1)}>Actualizar accesos</button></section>;
+  function cambiarCompetencia(competencia: Competencia | null) {
+    if (competencia?.id !== seleccion?.id && (parametros.has('fecha') || parametros.has('vista'))) {
+      const siguientes = new URLSearchParams(parametros);
+      siguientes.delete('fecha');
+      siguientes.delete('vista');
+      setParametros(siguientes, { replace: true });
+    }
+    setSeleccion(competencia);
+    setAdmin(false);
+  }
+
+  if (!accesos) return <section className="panel"><p role={errorAccesos ? 'alert' : 'status'}>{errorAccesos || 'Verificando competencias autorizadas…'}</p><button className="boton boton-secundario" onClick={() => setRevision(r => r + 1)}>Actualizar accesos</button></section>;
   const rolActual = seleccion?.organizacion && (rol === 'organizacion' || !seleccion.jurado) ? 'organizacion' : 'jurado';
   const mostrarAdmin = Boolean(admin && (accesos.administrador || seleccion?.organizacion));
   return <div className="workspace">
@@ -62,7 +96,7 @@ export default function Plataforma({ usuarioId, nombre }: { usuarioId: string; n
         <span className="avatar-competencia" aria-hidden="true">{seleccion?.nombre.slice(0, 2).toUpperCase() ?? 'UY'}</span>
         <div><span className="micro-etiqueta">COMPETENCIA</span><h2>{seleccion?.nombre ?? 'Competencias'}</h2></div>
       </div>
-      <label className="campo selector-contexto"><span>Competencia activa</span><select value={seleccion?.id ?? ''} onChange={e => { setSeleccion(accesos.competencias.find(c => c.id === e.target.value) ?? null); setAdmin(false); }}>
+      <label className="campo selector-contexto"><span>Competencia activa</span><select value={seleccion?.id ?? ''} onChange={e => cambiarCompetencia(accesos.competencias.find(c => c.id === e.target.value) ?? null)}>
         {!seleccion && <option value="">Elegí una competencia</option>}
         {seleccion && !accesos.competencias.some(c => c.id === seleccion.id) && <option value={seleccion.id}>{seleccion.nombre}</option>}
         {accesos.competencias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
@@ -83,10 +117,14 @@ export default function Plataforma({ usuarioId, nombre }: { usuarioId: string; n
       {mostrarAdmin && seleccion && <button type="button" className="boton boton-texto volver-competencia" onClick={() => setAdmin(false)}><ArrowLeft size={16} />Volver a la competencia</button>}
     {invitaciones.length > 0 && <section className="panel invitaciones-personales"><div className="titulo-seccion"><h2>Tenés una invitación</h2><p className="texto-secundario">Aceptá para acceder con tu cuenta personal.</p></div>{invitaciones.map(i => <div className="invitacion-personal" key={i.id}><div><strong>{i.competencia}</strong><p className="texto-secundario">{i.rol === 'organizacion' ? 'Organización' : 'Jurado'} · Vence {new Date(i.vence_en).toLocaleDateString('es-UY')}</p></div><button className="boton boton-principal" onClick={async () => {
       const { error } = await supabase.rpc('aceptar_invitacion', { p_id: i.id });
-      if (error) setError(error.message); else setRevision(r => r + 1);
+      if (error) setErrorInvitaciones(error.message); else setRevision(r => r + 1);
     }}>Aceptar vínculo</button></div>)}</section>}
-    {error && <p className="mensaje-error" role="alert">{error}</p>}
-    {mostrarAdmin ? <Administracion key={`${seleccion?.id}:admin`} global={accesos.administrador} competencia={seleccion} usuarioActualId={usuarioId} onElegir={c => { setSeleccion(c); setAdmin(false); }} onCompetenciaEliminada={id => { setSeleccion(actual => actual?.id === id ? null : actual); setRevision(r => r + 1); }} onActualizar={() => setRevision(r => r + 1)} />
+    {(errorAccesos || errorInvitaciones) && <div className="panel">
+      {errorAccesos && <p className="mensaje-error" role="alert">{errorAccesos}</p>}
+      {errorInvitaciones && <p className="mensaje-error" role="alert">{errorInvitaciones}</p>}
+      <button className="boton boton-secundario" onClick={() => setRevision(r => r + 1)}>Actualizar accesos</button>
+    </div>}
+    {mostrarAdmin ? <Administracion key={`${seleccion?.id}:admin`} global={accesos.administrador} competencia={seleccion} usuarioActualId={usuarioId} onElegir={cambiarCompetencia} onCompetenciaEliminada={id => { setSeleccion(actual => actual?.id === id ? null : actual); setRevision(r => r + 1); }} onActualizar={() => setRevision(r => r + 1)} />
       : seleccion ? <ContextoCompetencia.Provider key={`${usuarioId}:${seleccion.id}:${rolActual}`} value={{ competencia: seleccion, usuarioId }}>
         {rolActual === 'organizacion' ? <FechasPage /> : <JuradoPage juradoId={usuarioId} nombre={nombre} competenciaId={seleccion.id} />}
       </ContextoCompetencia.Provider> : <section className="panel"><p>No tenés vínculos activos. Aceptá una invitación o solicitá acceso a organización.</p>{accesos.administrador && <button className="boton boton-principal" onClick={() => setAdmin(true)}>Gestionar competencias</button>}</section>}

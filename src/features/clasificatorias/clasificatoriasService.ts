@@ -27,6 +27,7 @@ export type JuradoClasi = {
   grupo_id: string;
   jurado_id: string;
   nombre: string;
+  cupo_id?: string | null;
 };
 
 export type TandaClasi = {
@@ -38,6 +39,7 @@ export type TandaClasi = {
   version: number;
   participantes_bloqueados: boolean;
   retirados?: EntradaClasi[];
+  planilla_cubierta?: boolean;
 };
 
 type SorteoClasi = {
@@ -94,24 +96,25 @@ async function listarResumenVotos(
 ): Promise<ResumenVotoClasi[]> {
   const resultado: ResumenVotoClasi[] = [];
 
-  // Cada tanda tiene como máximo cinco jurados.
-  // Consultamos tandas en bloques para evitar URLs demasiado largas.
+  // Paginamos también dentro de cada bloque porque un reemplazo puede
+  // dejar borradores del jurado anterior además de los votos actuales.
+  const tamanoPagina = 500;
   for (let desde = 0; desde < tandaIds.length; desde += 100) {
     const bloque = tandaIds.slice(desde, desde + 100);
 
-    const { data, error } = await supabase
-      .from("votaciones_clasificatorias")
-      .select("tanda_id, jurado_id, estado")
-      .in("tanda_id", bloque)
-      .order("id")
-      .range(0, 499)
-      .returns<ResumenVotoClasi[]>();
+    for (let inicio = 0; ; inicio += tamanoPagina) {
+      const { data, error } = await supabase
+        .from("votaciones_clasificatorias")
+        .select("tanda_id, jurado_id, estado, cupo_id")
+        .in("tanda_id", bloque)
+        .order("id")
+        .range(inicio, inicio + tamanoPagina - 1)
+        .returns<ResumenVotoClasi[]>();
 
-    if (error) {
-      throw new Error("No pudimos cargar el estado de las votaciones.");
+      if (error) throw new Error("No pudimos cargar el estado de las votaciones.");
+      resultado.push(...(data ?? []));
+      if (!data || data.length < tamanoPagina) break;
     }
-
-    resultado.push(...(data ?? []));
   }
 
   return resultado;
@@ -183,7 +186,7 @@ export async function cargarClasificatorias(
   const [resultadoJurados, tandas] = await Promise.all([
     supabase
       .from("jurados_clasificatorias")
-      .select("grupo_id, jurado_id, nombre")
+      .select("grupo_id, jurado_id, nombre, cupo_id")
       .in("grupo_id", grupoIds)
       .order("nombre")
       .returns<JuradoClasi[]>(),
@@ -220,4 +223,5 @@ export type ResumenVotoClasi = {
   tanda_id: string;
   jurado_id: string;
   estado: "borrador" | "finalizada";
+  cupo_id?: string | null;
 };

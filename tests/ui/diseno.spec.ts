@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 
 // Escenario visual completo, aislado del proyecto remoto. Los nombres y datos
 // son fixtures; ninguna solicitud llega al Supabase real.
@@ -48,6 +48,7 @@ async function escenario(page: Page, tandasFecha = tandas) {
   if(u.pathname.endsWith('/rpc/consultar_ranking_clasificatoria')) return json({clasificatoria_id:clasi.id,fecha_id:fechaId,estado:'finalizada',fecha_estado:'en_curso',clasifican:16,efectivos:12,puntuados:12,fase_inicial:'octavos',casillas:clasi.casillas,total:12,completos:12,lista_para_cerrar:true,jurados_consistentes:true,tandas_total:4,tandas_finalizadas:4,
    filas:inscripciones.map((e,i)=>({inscripcion_id:e.id,entrada:e,grupo:'A',tanda:Math.floor(i/3)+1,puesto:i+1,completa:true,puntos:23-i*.5,jurados_esperados:2,jurados_finalizados:2,detalle_jurados:[{jurado_id:usuario,nombre:'Eva',estado:'finalizada',total:12-i*.25},{jurado_id:'j2',nombre:'Julián',estado:'finalizada',total:11-i*.25}]})),corte:{puntos:null,directos:inscripciones.map(e=>e.id),empatados:[],cupos:4,requiere_desempate:false},version:'visual-1',cierre:{clasificados:inscripciones,ganadores_desempate:[],nota_desempate:null,cerrado_en:'2026-11-01'}});
   if(u.pathname.endsWith('/rpc/buscar_jurados_competencia')) return json({filas:[{id:usuario,nombre:'Eva'},{id:'j2',nombre:'Julián'}],hay_mas:false});
+  if(u.pathname.endsWith('/rpc/jurados_reemplazables_clasi')) return json([]);
   if(u.pathname.endsWith('/jurados_fecha')) return json([{id:'asig1',fecha_id:fechaId,jurado_id:usuario,apartado:'clasi_a',perfil:{nombre:'Eva'}},{id:'asig2',fecha_id:fechaId,jurado_id:'j2',apartado:'clasi_a',perfil:{nombre:'Julián'}}]);
   if(u.pathname.endsWith('/planillas_fecha')) return json({id:'planilla-a',fecha_id:fechaId,tipo:'clasificatorias',version:1,casillas:clasi.casillas});
   if(u.pathname.endsWith('/planillas_fases')) return json(null);
@@ -63,6 +64,91 @@ async function escenario(page: Page, tandasFecha = tandas) {
  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Edición de noviembre',exact:true})).toBeVisible();
 }
+
+async function responder(page: Page, ruta: string, datos: (req: Request) => unknown, status = 200) {
+ await page.route(url => url.origin === 'http://127.0.0.1:54321' && url.pathname === '/rest/v1/' + ruta, route => {
+  if (route.request().method() === 'OPTIONS') return route.fallback();
+  return route.fulfill({ status, json: datos(route.request()), headers: { 'access-control-allow-origin': '*' } });
+ });
+}
+
+test('un error en invitaciones conserva el formulario de fecha y permite actualizar accesos', async ({ page }) => {
+ await escenario(page);
+ await page.getByRole('button', { name: 'Nueva fecha', exact: true }).click();
+ const nombre = page.getByLabel('Nombre', { exact: true });
+ await nombre.fill('Fecha todavía en edición');
+ await responder(page, 'rpc/mis_invitaciones', () => ({ code: 'P0001', message: 'Error simulado' }), 400);
+ await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+ await expect(page.getByRole('alert')).toContainText('No pudimos actualizar tus invitaciones');
+ await expect(nombre).toHaveValue('Fecha todavía en edición');
+ await responder(page, 'rpc/mis_invitaciones', () => []);
+ await page.getByRole('button', { name: 'Actualizar accesos', exact: true }).click();
+ await expect(page.getByRole('alert')).toHaveCount(0);
+ await expect(nombre).toHaveValue('Fecha todavía en edición');
+});
+
+test('cambiar la competencia desde una fecha abre el listado del nuevo contexto', async ({ page }) => {
+ await escenario(page);
+ const otroContexto = { id: 'competencia-sur', nombre: 'Ronda del Sur', organizacion: true, jurado: false };
+ await responder(page, 'rpc/mis_contextos', () => ({
+  administrador: true, competencias: [{ id: competencia, nombre: 'Iconic', organizacion: true, jurado: true }, otroContexto],
+ }));
+ await responder(page, 'fechas', req => {
+  const params = new URL(req.url()).searchParams;
+  if (params.has('id')) return fecha;
+  return params.get('competencia_id') === 'eq.' + otroContexto.id
+   ? [{ ...fecha, id: 'fecha-otra', competencia_id: otroContexto.id, nombre: 'Fecha de Ronda del Sur' }] : fechas;
+ });
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await page.getByRole('button', { name: 'Clasificatorias', exact: true }).click();
+ await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+ await page.getByRole('combobox', { name: 'Competencia activa', exact: true }).selectOption(otroContexto.id);
+ await expect(page.getByRole('button', { name: 'Abrir Fecha de Ronda del Sur', exact: true })).toBeVisible();
+ expect(new URL(page.url()).search).toBe('');
+});
+
+test('la cabecera de la fecha cambia a En curso al comenzar clasificatorias', async ({ page }) => {
+ await escenario(page);
+ let iniciada = false;
+ await responder(page, 'fechas', () => ({ ...fecha, estado: iniciada ? 'en_curso' : 'inscripciones' }));
+ await responder(page, 'clasificatorias', () => iniciada ? { ...clasi, estado: 'en_curso' } : null);
+ await responder(page, 'rpc/iniciar_clasificatorias', () => {
+  iniciada = true;
+  return clasi.id;
+ });
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await page.getByRole('button', { name: 'Clasificatorias', exact: true }).click();
+ const estado = page.locator('.acciones-detalle .estado-fecha');
+ await expect(estado).toHaveText('Inscripciones abiertas');
+ page.once('dialog', dialog => dialog.accept());
+ await page.getByRole('button', { name: 'Comenzar clasificatorias', exact: true }).click();
+ await expect(page.getByText(/Clasificatorias en curso/)).toBeVisible();
+ await expect(estado).toHaveText('En curso');
+});
+
+test('organización puede asignar un suplente solo para las planillas pendientes', async ({ page }) => {
+ await escenario(page);
+ let reemplazado = false;
+ await responder(page, 'rpc/jurados_reemplazables_clasi', () => reemplazado ? [] : [{ jurado_id: 'j2', apartado: 'clasi_a' }]);
+ await responder(page, 'rpc/buscar_jurados_competencia', () => ({ filas: [{ id: 'j3', nombre: 'Mar' }], hay_mas: false }));
+ await responder(page, 'jurados_fecha', () => [{ id: 'asig2', fecha_id: fechaId,
+  jurado_id: reemplazado ? 'j3' : 'j2', apartado: 'clasi_a', perfil: { nombre: reemplazado ? 'Mar' : 'Julián' } }]);
+ await responder(page, 'rpc/reemplazar_jurado_clasi', req => {
+  expect(req.postDataJSON()).toEqual({ p_fecha_id: fechaId, p_apartado: 'clasi_a', p_jurado_id: 'j2', p_reemplazo_id: 'j3' });
+  reemplazado = true;
+  return null;
+ });
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await page.getByRole('button', { name: 'Configuración', exact: true }).click();
+ await page.locator('summary').filter({ hasText: /Jurados de clasificatorias/ }).click();
+ await page.getByRole('button', { name: 'Reemplazar a Julián de Clasis A', exact: true }).click();
+ await page.getByLabel('Jurado suplente', { exact: true }).selectOption('j3');
+ page.once('dialog', dialog => dialog.accept());
+ await page.getByRole('button', { name: 'Confirmar reemplazo', exact: true }).click();
+ await expect(page.getByText('Jurado reemplazado para las planillas pendientes.', { exact: true })).toBeVisible();
+ await expect(page.locator('.lista-jurados')).toContainText('Mar');
+ await expect(page.getByRole('button', { name: /Reemplazar a/ })).toHaveCount(0);
+});
 
 test('clasificatorias muestra los retiros y distingue una tanda cerrada por ausencias', async ({ page }) => {
  const [normal, parcial, vacia] = tandas;
