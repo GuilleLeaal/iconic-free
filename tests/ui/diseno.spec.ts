@@ -112,6 +112,58 @@ test('cambiar la competencia desde una fecha abre el listado del nuevo contexto'
  expect(new URL(page.url()).search).toBe('');
 });
 
+test('el dashboard cambia de logo y paleta entre competencias, fechas y planillas', async ({ page, isMobile }, testInfo) => {
+ if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
+ const marcas = [
+  { id: competencia, nombre: 'Iconic', marca: 'iconic', color: 'rgb(237, 192, 90)' },
+  { id: 'tema-dem', nombre: 'DEM Battles', marca: 'dem', color: 'rgb(248, 200, 20)' },
+  { id: 'tema-novena', nombre: '9na Avenida Battles', marca: 'novena', color: 'rgb(142, 210, 189)' },
+  { id: 'tema-green', nombre: 'Green & White', marca: 'green', color: 'rgb(184, 232, 88)' },
+  { id: 'tema-exiliados', nombre: 'Exiliados Park', marca: 'exiliados', color: 'rgb(248, 232, 200)' },
+  { id: 'tema-antag', nombre: 'AntagFreestyle', marca: 'antag', color: 'rgb(255, 104, 108)' },
+ ];
+ await page.goto('/');
+ const logosPublicos = new Map(await Promise.all(marcas.map(async ({ marca }) => (
+  [marca, await page.locator(`.inicio-competencia--${marca} img`).getAttribute('src')] as const
+ ))));
+ await escenario(page);
+ await responder(page, 'rpc/mis_contextos', () => ({
+  administrador: true,
+  competencias: [...marcas, { id: 'sin-marca', nombre: 'Ronda del Sur' }].map(({ id, nombre }) => ({
+   id, nombre, organizacion: true, jurado: true,
+  })),
+ }));
+ await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+ const selector = page.getByRole('combobox', { name: 'Competencia activa', exact: true });
+ const espacio = page.locator('.workspace');
+ const avatar = espacio.locator('.avatar-competencia:visible');
+ for (const marca of marcas) {
+  await selector.selectOption(marca.id);
+  await expect(espacio).toHaveAttribute('data-identidad-competencia', marca.marca);
+  const logo = avatar.locator('img');
+  await expect.poll(async () => await logo.getAttribute('src') === logosPublicos.get(marca.marca)).toBe(true);
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Nueva fecha', exact: true })).toHaveCSS('background-color', marca.color);
+ }
+
+ const colorAntag = marcas.at(-1)!.color;
+ await page.getByRole('button', { name: 'Abrir Edición de noviembre', exact: true }).click();
+ await expect(page.getByRole('button', { name: 'Inscripciones', exact: true })).toHaveCSS('color', colorAntag);
+ await page.screenshot({ path: testInfo.outputPath('antag-fecha.png'), fullPage: true });
+ await page.getByRole('combobox', { name: 'Actuar como', exact: true }).selectOption('jurado');
+ await expect(page.getByRole('spinbutton').first()).toBeEditable();
+ await expect(page.getByRole('button', { name: 'Finalizar planilla', exact: true })).toHaveCSS('background-color', colorAntag);
+ await expect.poll(async () => await avatar.locator('img').getAttribute('src') === logosPublicos.get('antag')).toBe(true);
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+ await page.screenshot({ path: testInfo.outputPath('antag-planilla.png'), fullPage: true });
+
+ await selector.selectOption('sin-marca');
+ await expect(page.locator('.workspace[data-identidad-competencia]')).toHaveCount(0);
+ await expect(avatar).toHaveText('RO');
+ await expect(page.getByRole('button', { name: 'Finalizar planilla', exact: true })).toHaveCSS('background-color', 'rgb(228, 189, 119)');
+});
+
 test('la cabecera de la fecha cambia a En curso al comenzar clasificatorias', async ({ page }) => {
  await escenario(page);
  let iniciada = false;

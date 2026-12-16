@@ -1,9 +1,4 @@
-import dem from '../../assets/competencias/dem.jpg';
-import novena from '../../assets/competencias/9na-avenida.jpg';
-import green from '../../assets/competencias/green-and-white.jpg';
-import antag from '../../assets/competencias/antag.jpg';
-import iconic from '../../assets/competencias/iconic.jpg';
-import exiliados from '../../assets/competencias/exiliados-park.jpg';
+import { logosCompetencias } from '../competencias/identidadCompetencia';
 import demPresentacion from '../../assets/competencias/dem-presentacion.jpg';
 import novenaPresentacion from '../../assets/competencias/9na-presentacion.webp';
 import greenPresentacion from '../../assets/competencias/green-presentacion.jpg';
@@ -21,7 +16,7 @@ export type CompetenciaPublica = {
   nombre: string;
   cuenta: string;
   logo: string;
-  identidad: string;
+  identidad: keyof typeof logosCompetencias;
   ubicacion: string;
   descripcion: string;
   presentacion: string[];
@@ -41,7 +36,7 @@ export type CompetenciaPublica = {
 // Fuentes y alcance de la investigación: docs/COMPETENCIAS_PUBLICAS.md.
 export const competenciasPublicas: CompetenciaPublica[] = [
   {
-    slug: 'dem-battles', nombre: 'DEM Battles', cuenta: 'dem.uruguay', logo: dem, identidad: 'dem',
+    slug: 'dem-battles', nombre: 'DEM Battles', cuenta: 'dem.uruguay', logo: logosCompetencias.dem, identidad: 'dem',
     ubicacion: 'Montevideo, Uruguay',
     descripcion: 'DEM Uruguay es la versión uruguaya de la DEM, que arrancó en Chile y después llegó a otros países.',
     presentacion: [
@@ -57,7 +52,7 @@ export const competenciasPublicas: CompetenciaPublica[] = [
     imagen: { src: demPresentacion, alt: 'Competidores de DEM Tríplice en Parque Batlle.', credito: 'Foto: @branden_figarola · DEM Uruguay', fuente: 'https://www.instagram.com/dem.uruguay/p/DfyDMSiFYa_/', formato: 'vertical', ancho: 1638, alto: 2031 },
   },
   {
-    slug: '9na-avenida', nombre: '9na Avenida', cuenta: '9na_avenida', logo: novena, identidad: 'novena',
+    slug: '9na-avenida', nombre: '9na Avenida', cuenta: '9na_avenida', logo: logosCompetencias.novena, identidad: 'novena',
     ubicacion: 'Atlántida, Canelones',
     descripcion: 'La 9na es de Atlántida. Lleva varias temporadas juntando competidores de Uruguay y de otros países para batallar y rapear.',
     presentacion: [
@@ -72,7 +67,7 @@ export const competenciasPublicas: CompetenciaPublica[] = [
     imagen: { src: novenaPresentacion, alt: '9na Avenida: batallas, cyphers y sus primeras temporadas.', credito: '9na Avenida · diseño: @blueish.zazu', fuente: 'https://www.instagram.com/9na_avenida/p/DNgzqiVNBxV/', formato: 'vertical', ancho: 1080, alto: 1350 },
   },
   {
-    slug: 'green-and-white', nombre: 'Green & White', cuenta: 'greenandwhite_free', logo: green, identidad: 'green',
+    slug: 'green-and-white', nombre: 'Green & White', cuenta: 'greenandwhite_free', logo: logosCompetencias.green, identidad: 'green',
     ubicacion: 'Uruguay',
     descripcion: 'Una competencia uruguaya de batallas y cyphers, con fechas en la Plaza de la Bandera.',
     presentacion: [
@@ -86,7 +81,7 @@ export const competenciasPublicas: CompetenciaPublica[] = [
     imagen: { src: greenPresentacion, alt: 'Un participante de Green & White rodeado de público.', credito: 'Foto: @yami_fotografia018 · Green & White', fuente: 'https://www.instagram.com/yami_fotografia018/p/Dfs2QZLI3mf/', formato: 'horizontal', ancho: 4096, alto: 2730 },
   },
   {
-    slug: 'antag-freestyle', nombre: 'AntagFreestyle', cuenta: 'antagfree', logo: antag, identidad: 'antag',
+    slug: 'antag-freestyle', nombre: 'AntagFreestyle', cuenta: 'antagfree', logo: logosCompetencias.antag, identidad: 'antag',
     ubicacion: 'Las Piedras, Canelones',
     descripcion: 'Las batallas de la Antag, en Las Piedras, Canelones.',
     presentacion: [
@@ -100,7 +95,7 @@ export const competenciasPublicas: CompetenciaPublica[] = [
     imagen: { src: antagPresentacion, alt: 'Dos competidores batallando en la Antag, con público alrededor.', credito: 'Foto: @ana.pausax · AntagFreestyle', fuente: 'https://www.instagram.com/antagfree/p/Dep-hKLFs0E/', formato: 'horizontal', ancho: 1080, alto: 720 },
   },
   {
-    slug: 'iconic-freestyle', nombre: 'Iconic Freestyle', cuenta: 'iconic.free', logo: iconic, identidad: 'iconic',
+    slug: 'iconic-freestyle', nombre: 'Iconic Freestyle', cuenta: 'iconic.free', logo: logosCompetencias.iconic, identidad: 'iconic',
     ubicacion: 'Uruguay',
     descripcion: 'Competencia de freestyle de Uruguay.',
     presentacion: [
@@ -112,7 +107,7 @@ export const competenciasPublicas: CompetenciaPublica[] = [
     ],
   },
   {
-    slug: 'exiliados-park', nombre: 'Exiliados Park', cuenta: 'exiliadospark', logo: exiliados, identidad: 'exiliados',
+    slug: 'exiliados-park', nombre: 'Exiliados Park', cuenta: 'exiliadospark', logo: logosCompetencias.exiliados, identidad: 'exiliados',
     ubicacion: 'Uruguay',
     descripcion: 'Una competencia de freestyle de Uruguay, con Exiliados Crew.',
     presentacion: [

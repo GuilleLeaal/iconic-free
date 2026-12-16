@@ -69,6 +69,8 @@ svg { flex-shrink: 0; }
 .workspace-sidebar { position: sticky; top: 28px; padding: 22px 16px 18px; background: #10161f; border: 1px solid #232d3a; border-radius: 16px; min-width: 0; }
 .identidad-competencia { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
 .avatar-competencia { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; background: #e4bd7712; border: 1px solid #e4bd7725; color: var(--acento); font-size: 15px; font-weight: 750; letter-spacing: -.5px; }
+.avatar-competencia img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.avatar-competencia-movil { display: none; }
 .identidad-competencia > div { min-width: 0; }
 .identidad-competencia h2 { margin-top: 3px; font-size: 17px; overflow-wrap: anywhere; }
 .workspace-sidebar label { font-size: 11px; color: var(--secundario); gap: 8px; }
@@ -86,7 +88,8 @@ svg { flex-shrink: 0; }
 .avatar-usuario { display: grid; place-items: center; border: 1px solid var(--linea); background: #1b2430; color: var(--secundario); width: 32px; height: 32px; border-radius: 50%; }
 .workspace-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .workspace-ubicacion { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0 16px; border-bottom: 1px solid #242d3b; color: #7f8da1; font-size: 10px; letter-spacing: 1.1px; }
-.workspace-ubicacion > span > span { padding: 0 9px; color: #46536a; }
+.workspace-ruta { display: flex; align-items: center; min-width: 0; gap: 7px; overflow-wrap: anywhere; }
+.workspace-separador { padding-inline: 9px; color: #46536a; }
 .insignia-acceso { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #2b3747; border-radius: 99px; padding: 4px 9px; color: #aeb8c7; font-size: 10px; letter-spacing: .2px; white-space: nowrap; }
 .insignia-acceso::before { content: ''; width: 5px; height: 5px; background: var(--verde); border-radius: 50%; }
 
@@ -502,7 +505,15 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
   .workspace-nav button { font-size: 11px; min-height: 44px; gap: 8px; padding: 6px 10px; }
   .workspace-nav button > svg { width: 17px; }
   .workspace-ubicacion { font-size: 8px; gap: 10px; letter-spacing: .7px; padding: 0 0 8px; }
-  .workspace-ubicacion > span > span { padding-inline: 5px; }
+  .workspace-separador { padding-inline: 5px; }
+  .workspace-ubicacion .avatar-competencia-movil {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 9px;
+    letter-spacing: normal;
+  }
   .insignia-acceso { font-size: 8px; }
   .panel { padding: 21px 19px; border-radius: 14px; }
   h1,.encabezado-pagina h1 { font-size: 29px; }
@@ -674,4 +685,55 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
   .tabla-resultados-clasi details li > strong { max-width: 100%; overflow-wrap: anywhere; }
   .resultados-clasi-panel .pie-tabla-clasi { flex-direction: column; align-items: stretch; gap: 12px; }
 }
+.workspace[data-identidad-competencia] {
+  --espacio-superficie: color-mix(in srgb, var(--espacio-fondo) 40%, var(--superficie));
+  --espacio-superficie-baja: color-mix(in srgb, var(--espacio-fondo) 48%, var(--superficie-baja));
+  --espacio-velo: color-mix(in srgb, var(--espacio-acento) 10%, transparent);
+  --espacio-borde: color-mix(in srgb, var(--espacio-acento) 25%, var(--linea));
+  --espacio-hover: color-mix(in srgb, var(--espacio-acento) 87%, white);
+}
+.workspace[data-identidad-competencia] .workspace-sidebar {
+  border-color: var(--espacio-borde);
+  background: linear-gradient(145deg, var(--espacio-velo), transparent 65%), var(--espacio-superficie-baja);
+}
+.workspace[data-identidad-competencia] :is(.panel, .resumen-detalle, .navegacion-fecha, .metricas-fechas > div) {
+  background-color: var(--espacio-superficie);
+}
+.workspace[data-identidad-competencia] :is(.tarjeta-cruce, .tanda-clasi, .cruce-eliminatoria, .participante-planilla-jurado, .navegacion-tandas-jurado) {
+  background-color: var(--espacio-superficie-baja);
+}
+.workspace[data-identidad-competencia] :is(.avatar-competencia, .icono-tarjeta-fecha, .workspace-nav-activa, .seccion-fecha-activa, .fase-seleccionada) {
+  color: var(--espacio-acento);
+  border-color: var(--espacio-borde);
+  background-color: var(--espacio-velo);
+}
+.workspace[data-identidad-competencia] :is(.etiqueta, .identidad-competencia .micro-etiqueta) {
+  color: var(--espacio-acento);
+}
+.workspace[data-identidad-competencia] .workspace-ubicacion { border-color: var(--espacio-borde); }
+.aplicacion .workspace[data-identidad-competencia] .selector-contexto select { border-color: var(--espacio-borde); }
+.workspace[data-identidad-competencia] .boton-principal {
+  color: #17150f;
+  border-color: var(--espacio-acento);
+  background: var(--espacio-acento);
+}
+.workspace[data-identidad-competencia] .boton-principal:hover:not(:disabled) {
+  border-color: var(--espacio-hover);
+  background: var(--espacio-hover);
+  box-shadow: 0 3px 14px var(--espacio-velo);
+}
+.workspace[data-identidad-competencia] :is(button, a, summary):focus-visible { outline-color: var(--espacio-acento); }
+.aplicacion .workspace[data-identidad-competencia] :is(input, select, textarea):focus {
+  border-color: var(--espacio-acento);
+  box-shadow: 0 0 0 3px var(--espacio-velo);
+}
+.aplicacion .workspace[data-identidad-competencia] input:is([type="checkbox"], [type="radio"]) { accent-color: var(--espacio-acento); }
+.workspace[data-identidad-competencia] .planilla-jurado .acciones-planilla-jurado {
+  border-color: var(--espacio-borde);
+  background: var(--espacio-superficie);
+}
+.aplicacion .workspace[data-identidad-competencia] .casillas-planilla-jurado input[type="number"] {
+  background: color-mix(in srgb, var(--espacio-acento) 7%, var(--espacio-superficie-baja));
+}
+.aplicacion .workspace[data-identidad-competencia] .casillas-planilla-jurado input[type="number"]:not(:focus) { border-color: var(--espacio-borde); }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 
 const competencias = [
-  { slug: 'dem-battles', nombre: 'DEM Battles', cuenta: 'dem.uruguay', imagen: true },
-  { slug: '9na-avenida', nombre: '9na Avenida', cuenta: '9na_avenida', imagen: true },
-  { slug: 'green-and-white', nombre: 'Green & White', cuenta: 'greenandwhite_free', imagen: true },
-  { slug: 'antag-freestyle', nombre: 'AntagFreestyle', cuenta: 'antagfree', imagen: true },
-  { slug: 'iconic-freestyle', nombre: 'Iconic Freestyle', cuenta: 'iconic.free', imagen: false },
-  { slug: 'exiliados-park', nombre: 'Exiliados Park', cuenta: 'exiliadospark', imagen: false },
+  { slug: 'dem-battles', nombre: 'DEM Battles', cuenta: 'dem.uruguay', imagen: true, fondo: 'rgb(17, 17, 14)', boton: 'rgb(248, 204, 18)' },
+  { slug: '9na-avenida', nombre: '9na Avenida', cuenta: '9na_avenida', imagen: true, fondo: 'rgb(12, 23, 21)', boton: 'rgb(147, 203, 184)' },
+  { slug: 'green-and-white', nombre: 'Green & White', cuenta: 'greenandwhite_free', imagen: true, fondo: 'rgb(48, 34, 25)', boton: 'rgb(185, 219, 102)' },
+  { slug: 'antag-freestyle', nombre: 'AntagFreestyle', cuenta: 'antagfree', imagen: true, fondo: 'rgb(24, 14, 17)', boton: 'rgb(240, 102, 109)' },
+  { slug: 'iconic-freestyle', nombre: 'Iconic Freestyle', cuenta: 'iconic.free', imagen: false, fondo: 'rgb(21, 18, 14)', boton: 'rgb(228, 189, 119)' },
+  { slug: 'exiliados-park', nombre: 'Exiliados Park', cuenta: 'exiliadospark', imagen: false, fondo: 'rgb(244, 231, 201)', boton: 'rgb(130, 88, 23)' },
 ];
 
 for (const competencia of competencias) {
@@ -24,7 +24,10 @@ for (const competencia of competencias) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(competencia.nombre);
     await expect(page).toHaveTitle(`${competencia.nombre} · Freestyle Uruguay`);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
-    await expect(page.getByRole('link', { name: 'Ver Instagram', exact: true })).toHaveAttribute('href', `https://www.instagram.com/${competencia.cuenta}/`);
+    const instagram = page.getByRole('link', { name: 'Ver Instagram', exact: true });
+    await expect(instagram).toHaveAttribute('href', `https://www.instagram.com/${competencia.cuenta}/`);
+    await expect(page.locator('.competencia-hero')).toHaveCSS('background-color', competencia.fondo);
+    await expect(instagram).toHaveCSS('background-color', competencia.boton);
     await expect(page.getByRole('heading', { name: 'Canales oficiales', exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Otras competencias', exact: true }).getByRole('link')).toHaveCount(5);
     await expect(page.locator('.competencia-acerca-texto > p').first()).toBeVisible();

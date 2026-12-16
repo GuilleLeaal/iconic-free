@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useSearchParams } from 'react-router';
 import { supabase } from '../../lib/supabase';
 import FechasPage from '../fechas/FechasPage';
@@ -6,6 +7,7 @@ import JuradoPage from '../clasificatorias/JuradoPage';
 import Administracion from './Administracion';
 import { ContextoCompetencia } from './ContextoCompetencia';
 import type { Competencia } from './ContextoCompetencia';
+import { identidadDeCompetencia } from './identidadCompetencia';
 import './competencias.css';
 import { ArrowLeft, CalendarDays, ClipboardList, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
 
@@ -90,11 +92,20 @@ export default function Plataforma({ usuarioId, nombre }: { usuarioId: string; n
   if (!accesos) return <section className="panel"><p role={errorAccesos ? 'alert' : 'status'}>{errorAccesos || 'Verificando competencias autorizadas…'}</p><button className="boton boton-secundario" onClick={() => setRevision(r => r + 1)}>Actualizar accesos</button></section>;
   const rolActual = seleccion?.organizacion && (rol === 'organizacion' || !seleccion.jurado) ? 'organizacion' : 'jurado';
   const mostrarAdmin = Boolean(admin && (accesos.administrador || seleccion?.organizacion));
-  return <div className="workspace">
+  const nombreCompetencia = seleccion?.nombre;
+  const identidad = nombreCompetencia ? identidadDeCompetencia(nombreCompetencia) : undefined;
+  const estiloIdentidad = identidad ? {
+    '--espacio-acento': identidad.acento,
+    '--espacio-fondo': identidad.fondo,
+  } as CSSProperties : undefined;
+  const avatar = identidad
+    ? <img src={identidad.logo} alt="" width={42} height={42} />
+    : nombreCompetencia?.slice(0, 2).toUpperCase() ?? 'UY';
+  return <div className="workspace" data-identidad-competencia={identidad?.marca} style={estiloIdentidad}>
     <aside className="workspace-sidebar" aria-label="Navegación principal">
       <div className="identidad-competencia">
-        <span className="avatar-competencia" aria-hidden="true">{seleccion?.nombre.slice(0, 2).toUpperCase() ?? 'UY'}</span>
-        <div><span className="micro-etiqueta">COMPETENCIA</span><h2>{seleccion?.nombre ?? 'Competencias'}</h2></div>
+        <span className="avatar-competencia" aria-hidden="true">{avatar}</span>
+        <div><span className="micro-etiqueta">COMPETENCIA</span><h2>{nombreCompetencia ?? 'Competencias'}</h2></div>
       </div>
       <label className="campo selector-contexto"><span>Competencia activa</span><select value={seleccion?.id ?? ''} onChange={e => cambiarCompetencia(accesos.competencias.find(c => c.id === e.target.value) ?? null)}>
         {!seleccion && <option value="">Elegí una competencia</option>}
@@ -113,7 +124,13 @@ export default function Plataforma({ usuarioId, nombre }: { usuarioId: string; n
       <div className="workspace-cuenta"><span className="avatar-usuario"><UserRound size={17} /></span><div><strong>{nombre}</strong><span>Cuenta personal</span></div></div>
     </aside>
     <div className="workspace-main">
-      <div className="workspace-ubicacion"><span>COMPETENCIAS <span aria-hidden="true">/</span> {seleccion?.nombre ?? 'Plataforma'}</span><span className="insignia-acceso">{accesos.administrador ? 'Administrador' : rolActual === 'organizacion' ? 'Organización' : 'Jurado'}</span></div>
+      <div className="workspace-ubicacion">
+        <span className="workspace-ruta">
+          {nombreCompetencia && <span className="avatar-competencia avatar-competencia-movil" aria-hidden="true">{avatar}</span>}
+          <span>COMPETENCIAS <span className="workspace-separador" aria-hidden="true">/</span> {nombreCompetencia ?? 'Plataforma'}</span>
+        </span>
+        <span className="insignia-acceso">{accesos.administrador ? 'Administrador' : rolActual === 'organizacion' ? 'Organización' : 'Jurado'}</span>
+      </div>
       {mostrarAdmin && seleccion && <button type="button" className="boton boton-texto volver-competencia" onClick={() => setAdmin(false)}><ArrowLeft size={16} />Volver a la competencia</button>}
     {invitaciones.length > 0 && <section className="panel invitaciones-personales"><div className="titulo-seccion"><h2>Tenés una invitación</h2><p className="texto-secundario">Aceptá para acceder con tu cuenta personal.</p></div>{invitaciones.map(i => <div className="invitacion-personal" key={i.id}><div><strong>{i.competencia}</strong><p className="texto-secundario">{i.rol === 'organizacion' ? 'Organización' : 'Jurado'} · Vence {new Date(i.vence_en).toLocaleDateString('es-UY')}</p></div><button className="boton boton-principal" onClick={async () => {
       const { error } = await supabase.rpc('aceptar_invitacion', { p_id: i.id });
