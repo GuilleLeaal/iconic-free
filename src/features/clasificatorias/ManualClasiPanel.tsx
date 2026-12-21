@@ -68,6 +68,7 @@ export default function ManualClasiPanel({ fecha, bloqueado, onContinue, onElimi
   const withdrawn = registrations.filter(i => !i.activa);
   const active = registrations.filter(i => i.activa);
   const prequalified = active.filter(i => i.preclasificada);
+  const registered = active.length - prequalified.length;
   const overCapacity = fecha.cupos !== null && prequalified.length > fecha.cupos;
   const direct = prequalified.length > 0 && (prequalified.length === fecha.cupos || prequalified.length === active.length);
   const editingLayout = Boolean(slot || addingPrequalified || editing || moving);
@@ -93,6 +94,7 @@ export default function ManualClasiPanel({ fecha, bloqueado, onContinue, onElimi
 
   return <section className="panel inscripciones-panel manual-clasi-panel">
     <div className="cabecera-inscripciones"><div><h2>Inscripciones y clasis</h2>
+      {!loading && !loadError && <p className="texto-secundario">{registered} anotados</p>}
       <p className="texto-secundario">Agregá rondas e inscribí a cada participante en el lugar que elijas.</p></div>
       <button type="button" className="boton boton-secundario" disabled={loading || saving || Boolean(editing)} onClick={() => setAttempt(a => a + 1)}><RefreshCw size={17} />Actualizar</button>
     </div>
@@ -180,7 +182,6 @@ export default function ManualClasiPanel({ fecha, bloqueado, onContinue, onElimi
       {layout.grupos.length < GROUP_NAMES.length && <button type="button" className="boton boton-principal acciones-armado" onClick={() => save([...layout.grupos, { nombre: GROUP_NAMES[layout.grupos.length], tandas: [] }])}><Plus size={17} />Agregar clasi {GROUP_NAMES[layout.grupos.length]}</button>}
     </fieldset>}
     {!loadError && !loading && active.length >= 2 && <div className="acciones-armado">
-      <p className="texto-secundario">{active.length} inscriptos</p>
       <button type="button" className="boton boton-principal" disabled={saving || editingLayout || overCapacity} onClick={() => {
         if (!direct) { onContinue(); return; }
         const aviso = active.length > prequalified.length ? ' Los demás inscriptos quedan sin cupo para esta fecha.' : '';

@@ -125,14 +125,17 @@ test('anotar un preclasificado y mover otra inscripción fuera de la ronda actua
   await page.getByLabel('Alias', { exact: true }).fill('Directo');
   await page.locator('form.formulario-inscripcion').getByRole('button', { name: 'Inscribir preclasificado', exact: true }).click();
   await expect(section.getByText('Directo', { exact: true })).toBeVisible();
+  await expect(page.getByText('0 anotados', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Agregar clasi A', exact: true }).click();
   await page.getByRole('button', { name: 'Agregar ronda a Clasi A', exact: true }).click();
   await page.getByRole('button', { name: 'Inscribir en Clasi A · Ronda 1 · Lugar 1', exact: true }).click();
   await page.getByLabel('Alias', { exact: true }).fill('Cambio de ronda');
   await page.getByRole('button', { name: 'Inscribir en este lugar', exact: true }).click();
+  await expect(page.getByText('1 anotados', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Preclasificar a Cambio de ronda', exact: true }).click();
   await expect(section.getByText('Cambio de ronda', { exact: true })).toBeVisible();
   await expect(section.getByText(/22 cupos por clasificatorias/)).toBeVisible();
+  await expect(page.getByText('0 anotados', { exact: true })).toBeVisible();
   expect(getLayout().grupos[0].tandas[0].posiciones[0]).toBeNull();
 });
 

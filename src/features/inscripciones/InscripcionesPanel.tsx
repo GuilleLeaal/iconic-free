@@ -212,6 +212,7 @@ export default function InscripcionesPanel({
 
   const activas = inscripciones.filter((item) => item.activa);
   const preclasificados = activas.filter((item) => item.preclasificada).length;
+  const anotados = activas.length - preclasificados;
   const retiradas = inscripciones.filter((item) => !item.activa);
   const disponibles = mostrarRetirados ? inscripciones : activas;
 
@@ -286,11 +287,7 @@ export default function InscripcionesPanel({
         <div>
           <h2>{esIndividual ? "Participantes" : "Equipos"}</h2>
           <p className="texto-secundario">
-            {cargando
-              ? "Cargando inscripciones…"
-              : `${activas.length} ${
-                  esIndividual ? "participantes" : "equipos"
-                } activos`}
+            {cargando ? "Cargando inscripciones…" : `${anotados} anotados`}
           </p>
         </div>
 
