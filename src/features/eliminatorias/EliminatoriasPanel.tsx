@@ -295,6 +295,8 @@ export default function EliminatoriasPanel({
   const campeon = final?.entradas.find(
     (entrada) => entrada.id === final.ganador_id,
   );
+  const puedeRegistrarResultados = datos?.fecha.estado === "en_curso" ||
+    (datos?.fecha.estado === "finalizada" && !campeon);
 
   const faseASortear =
     (faseSeleccionada === "octavos" && fecha.fase_inicial === "dieciseisavos") || faseSeleccionada === "cuartos" || faseSeleccionada === "semifinal"
@@ -471,7 +473,7 @@ export default function EliminatoriasPanel({
                   : "Terminá todos los cruces de la fase anterior para habilitar el sorteo."}
               </p>
 
-              {anteriorTerminada && datos?.fecha.estado === "en_curso" && (
+              {anteriorTerminada && puedeRegistrarResultados && (
                 <button
                   type="button"
                   className="boton boton-principal"
@@ -489,7 +491,7 @@ export default function EliminatoriasPanel({
               <TarjetaCruce
                 key={`${cruce.id}:${cruce.version}`}
                 cruce={cruce}
-                puedeConfirmar={datos?.fecha.estado === "en_curso"}
+                puedeConfirmar={puedeRegistrarResultados}
                 puedeCorregir={
                   datos?.fecha.estado === "en_curso" ||
                   datos?.fecha.estado === "finalizada"

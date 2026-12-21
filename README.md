@@ -18,7 +18,7 @@ npm run build
 npm run lint
 ```
 
-El frontend requiere el esquema hasta 035 y el bootstrap. Las simulaciones de
+El frontend requiere el esquema hasta 036 y el bootstrap. Las simulaciones de
 API se utilizan únicamente en las pruebas de navegador.
 
 La interfaz cierra la sesión tras 60 minutos sin interacción o a las 12 horas,
@@ -32,12 +32,13 @@ respaldo y ejecutar `supabase/preflight.sql`, que contiene solo lecturas.
 Comparar sus funciones, ACL, RLS, tablas, constraints, índices, triggers y vistas
 con el repo. No declarar aplicada una migración basándose solo en Git.
 
-- Base nueva con Supabase Auth: aplicar 001–035 en orden, una vez cada archivo.
-- Base con exactamente 001–015: aplicar **solo 016–035**, en orden.
-- Si ya aplicaste hasta 034, ejecutar **035_preclasificados_y_reapertura.sql** antes de publicar el frontend.
-- Si ya aplicaste hasta 033, ejecutar 034 y 035 en orden.
-- Si ya aplicaste hasta 032, ejecutar **033_equipos_incompletos.sql** y después 034 y 035. La 033 permite equipos de 1 al máximo configurado. Ver [actualización 033](docs/ACTUALIZACION_033.md).
-- Para cualquier base anterior, completar los pasos que siguen hasta 032 y después aplicar 033–035.
+- Base nueva con Supabase Auth: aplicar 001–036 en orden, una vez cada archivo.
+- Base con exactamente 001–015: aplicar **solo 016–036**, en orden.
+- Si ya aplicaste hasta 035, ejecutar **036_finalizacion_de_fechas.sql**. En Supabase registra el trabajo `iconic-finalizar-fechas-vencidas` y cierra las fechas que ya cumplan el plazo.
+- Si ya aplicaste hasta 034, ejecutar **035_preclasificados_y_reapertura.sql** y después 036.
+- Si ya aplicaste hasta 033, ejecutar 034–036 en orden.
+- Si ya aplicaste hasta 032, ejecutar **033_equipos_incompletos.sql** y después 034–036. La 033 permite equipos de 1 al máximo configurado. Ver [actualización 033](docs/ACTUALIZACION_033.md).
+- Para cualquier base anterior, completar los pasos que siguen hasta 032 y después aplicar 033–036.
 - Si ya aplicaste hasta 031, ejecutar **solo 032_armados_manuales.sql** antes de publicar el frontend. Ver [actualización 032](docs/ACTUALIZACION_032.md).
 - Si ya aplicaste hasta 030, ejecutar **031_nombre_equipo_opcional.sql** y **032_armados_manuales.sql**, en ese orden. La 031 permite dejar vacío el nombre del equipo y usar los alias de los integrantes.
 - Si ya aplicaste hasta 028, ejecutar **029_borrado_definitivo.sql** y **030_nombres_de_usuario.sql**, en ese orden, y después 031 y 032 antes de publicar el nuevo frontend. Ver [actualización 029–030](docs/ACTUALIZACION_029_030.md).
@@ -88,6 +89,7 @@ agregan sin rellenar autores ni timestamps históricos desconocidos.
 | 033 | Equipos de 1 al máximo del formato en altas, edición y altas tardías |
 | 034 | Cuadro directo según el sorteo guardado y reemplazo de jurados con planillas pendientes |
 | 035 | Preclasificados por fecha y reapertura de planillas por el jurado |
+| 036 | Cierre de fechas por campeón o por plazo desde el día del evento |
 
 La actualización deja inicialmente las fechas antiguas sin competencia y sin
 acceso. En una ventana de mantenimiento, aplicar todos los correctivos y luego
@@ -233,6 +235,11 @@ APIs contrastadas con documentación oficial:
 - El jurado puede **Reabrir planilla** hasta que organización cierre las clasis.
   Se conservan sus notas y el listado de la tanda. El resultado vuelve a quedar
   pendiente hasta que vuelva a finalizar.
+- La fecha finaliza al quedar definido un campeón o al cumplirse 48 horas
+  desde el inicio del día del evento, en horario de Uruguay. Una fecha sin
+  día definido se cierra cuando hay campeón. El trabajo de Supabase Cron
+  comprueba el plazo cada cinco minutos. Si ya hay un cuadro de eliminatorias,
+  organización puede completar o corregir sus resultados con la fecha finalizada.
 
 ## Pruebas
 

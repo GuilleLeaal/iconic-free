@@ -205,9 +205,11 @@ export default function ClasificatoriasPanel({
           <>
             <div className="resumen-clasificatorias">
               <p>
-                {datos.clasificatoria.estado === "en_curso"
-                  ? "Clasificatorias en curso"
-                  : "Clasificatorias finalizadas"}
+                {datos.clasificatoria.estado === "finalizada"
+                  ? "Clasificatorias finalizadas"
+                  : datos.fecha.estado === "finalizada"
+                    ? "Clasificatorias cerradas"
+                    : "Clasificatorias en curso"}
                 {" · "}
                 {datos.clasificatoria.clasifican} lugares para eliminatorias
               </p>

@@ -353,6 +353,94 @@ test('preclasificar libera su lugar manual y el cuadro directo incluye a todos l
   } finally { await db.close(); }
 });
 
+test('la fecha finaliza cuando el sorteo de semifinales resuelve al campeón por pase libre', async () => {
+  const { db, q, v, rpc, asAdmin, prepare } = await fixture();
+  try {
+    const { f, clasi, ranking } = await prepare(2, 'octavos', 2);
+    const sorteo = await asAdmin(() => rpc('cerrar_clasificatorias_con_armado', [clasi, ranking.version, [], null, 'puntaje', null]));
+    const [duelo] = await q("select id, entradas, version from public.cruces_eliminatorias where sorteo_id=$1 and fase='octavos' and numero=1", [sorteo]);
+    const ganador = duelo.entradas[0].id;
+    await asAdmin(() => rpc('confirmar_ganador_cruce', [duelo.id, ganador, duelo.version]));
+    await asAdmin(() => rpc('sortear_fase_eliminatoria', [f, 'cuartos']));
+    assert.equal(await v('select estado from public.fechas where id=$1', [f]), 'en_curso');
+    await asAdmin(() => rpc('sortear_fase_eliminatoria', [f, 'semifinal']));
+    const [final] = await q("select ganador_id, estado, resolucion from public.cruces_eliminatorias where sorteo_id=$1 and fase='final'", [sorteo]);
+    assert.deepEqual(final, { ganador_id: ganador, estado: 'resuelto', resolucion: 'automatica' });
+    assert.equal(await v('select estado from public.fechas where id=$1', [f]), 'finalizada');
+    await asAdmin(() => rpc('sortear_fase_eliminatoria', [f, 'semifinal']));
+  } finally { await db.close(); }
+});
+
+test('el cierre por plazo toma el día del evento y espera las 48 horas en Uruguay', async () => {
+  const { db, q, v, rpc, asAdmin, admin, competition, date } = await fixture(35);
+  try {
+    const historica = await date();
+    await q("update public.fechas set fecha_evento='2000-08-15' where id=$1", [historica]);
+    await db.exec(readFileSync('supabase/migrations/036_finalizacion_de_fechas.sql', 'utf8'));
+    const estado = f => v('select estado from public.fechas where id=$1', [f]);
+    assert.equal(await estado(historica), 'finalizada');
+
+    const enPlazo = await date(2, 'octavos', false);
+    const enCurso = await date();
+    const futura = await date();
+    const indefinida = await date();
+    const archivada = await date();
+    const eliminada = await date();
+    await q("update public.fechas set creado_en='2037-08-01T03:00:00Z', fecha_evento='2037-08-15' where id=any($1::uuid[])", [[enPlazo, enCurso, archivada, eliminada]]);
+    await q("update public.fechas set creado_en='2037-08-01T03:00:00Z', fecha_evento='2037-08-18' where id=$1", [futura]);
+    await q("update public.fechas set estado='en_curso' where id=$1", [enCurso]);
+    await q("update public.fechas set estado='archivada' where id=$1", [archivada]);
+    await q("update public.fechas set creado_en='2000-08-01T03:00:00Z' where id=$1", [indefinida]);
+    await asAdmin(() => rpc('eliminar_fecha', [eliminada, competition]));
+    const finalizar = ahora => v('select private.finalizar_fechas_vencidas($1)', [ahora]);
+
+    await assert.rejects(como(db, admin, () => finalizar('2037-08-17T03:00:00Z')), /permission denied/);
+    assert.equal(await finalizar('2037-08-17T02:59:59.999Z'), 0);
+    assert.equal(await estado(enPlazo), 'borrador');
+    assert.equal(await estado(enCurso), 'en_curso');
+    assert.equal(await finalizar('2037-08-17T03:00:00Z'), 2);
+    assert.equal(await finalizar('2037-08-17T03:01:00Z'), 0);
+    assert.equal(await estado(enPlazo), 'finalizada');
+    assert.equal(await estado(enCurso), 'finalizada');
+    assert.equal(await estado(futura), 'borrador');
+    assert.equal(await estado(indefinida), 'borrador');
+    assert.equal(await estado(archivada), 'archivada');
+    assert.equal(await estado(eliminada), 'borrador');
+    await assert.rejects(asAdmin(() => rpc('crear_inscripcion', [enPlazo, '', ['Fuera de plazo']])), /inscripciones/);
+  } finally { await db.close(); }
+});
+
+test('una fecha vencida permite completar y corregir el cuadro existente sin reabrirla', async () => {
+  const { db, q, v, rpc, asAdmin, date } = await fixture();
+  try {
+    const f = await date(2, 'octavos', false);
+    const sorteo = await asAdmin(async () => {
+      for (const alias of ['Luna', 'Norte']) await rpc('crear_inscripcion', [f, '', [alias]]);
+      await rpc('generar_sorteo', [f]);
+      return rpc('iniciar_eliminatorias', [f]);
+    });
+    await q("update public.fechas set fecha_evento='2000-08-15' where id=$1", [f]);
+    assert.equal(await v('select private.finalizar_fechas_vencidas()'), 1);
+    const obtenerFinal = async () => (await q("select * from public.cruces_eliminatorias where sorteo_id=$1 and fase='final'", [sorteo]))[0];
+    const estado = () => v('select estado from public.fechas where id=$1', [f]);
+    assert.equal(await estado(), 'finalizada');
+    await asAdmin(() => rpc('sortear_fase_eliminatoria', [f, 'cuartos']));
+    await asAdmin(() => rpc('sortear_fase_eliminatoria', [f, 'semifinal']));
+    const final = await obtenerFinal();
+    assert.equal(final.entradas.length, 2);
+    assert.equal(final.estado, 'pendiente');
+    await asAdmin(() => rpc('confirmar_ganador_cruce', [final.id, final.entradas[0].id, final.version]));
+    const resuelta = await obtenerFinal();
+    assert.equal(resuelta.ganador_id, final.entradas[0].id);
+    await asAdmin(() => rpc('deshacer_resultado_cruce', [final.id, resuelta.version]));
+    assert.equal(await estado(), 'finalizada');
+    const pendiente = await obtenerFinal();
+    await asAdmin(() => rpc('confirmar_ganador_cruce', [final.id, final.entradas[1].id, pendiente.version]));
+    assert.equal((await obtenerFinal()).ganador_id, final.entradas[1].id);
+    assert.equal(await estado(), 'finalizada');
+  } finally { await db.close(); }
+});
+
 test('reabrir una planilla de la 034 conserva los votos y bloquea el cierre hasta volver a finalizar', async () => {
   const { db, q, v, rpc, asAdmin, competition, judge, outsider } = await fixture(34);
   try {
