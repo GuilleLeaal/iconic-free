@@ -33,6 +33,52 @@ function puntuacionesIniciales(
   );
 }
 
+function CampoPuntuacion({ id, valor, deshabilitado, onCambio }: {
+  id: string;
+  valor: number | null;
+  deshabilitado: boolean;
+  onCambio: (valor: number | null) => void;
+}) {
+  const [edicion, setEdicion] = useState<{ texto: string; valor: number | null } | null>(null);
+  const fueraDeRango = valor !== null && (valor < 0 || valor > 4);
+  const texto = !deshabilitado && edicion?.valor === valor ? edicion.texto : valor ?? "";
+
+  return (
+    <input
+      id={id}
+      type="text"
+      role="spinbutton"
+      inputMode="decimal"
+      aria-valuemin={0}
+      aria-valuemax={4}
+      aria-valuenow={fueraDeRango ? undefined : valor ?? undefined}
+      aria-invalid={fueraDeRango || undefined}
+      placeholder="—"
+      value={texto}
+      disabled={deshabilitado}
+      onBlur={() => setEdicion(null)}
+      onChange={(event) => {
+        const entrada = event.target.value.trim();
+        // Conservar separadores y signos intermedios mientras se escribe.
+        if (!/^[+-]?\d*(?:[.,]\d*)?(?:e[+-]?\d*)?$/i.test(entrada)) return;
+        const numero = entrada === "" ? NaN : Number(entrada.replace(",", "."));
+        if (Math.abs(numero) === Infinity) return;
+        const siguiente = Number.isNaN(numero) ? null : numero;
+        setEdicion({ texto: entrada, valor: siguiente });
+        if (siguiente !== valor) onCambio(siguiente);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        const paso = event.key === "ArrowUp" ? 1 : -1;
+        const siguiente = Math.max(0, Math.min(4, (valor ?? 0) + paso));
+        setEdicion(null);
+        if (siguiente !== valor) onCambio(siguiente);
+      }}
+    />
+  );
+}
+
 function PlanillaJurado({
   datos,
   juradoId,
@@ -156,11 +202,7 @@ function PlanillaJurado({
 
   const visibles = finalizada ? guardada.puntuaciones : editor.puntuaciones;
 
-  function cambiarPunto(participante: string, casilla: number, texto: string) {
-    const valor = texto === "" ? null : Number(texto);
-
-    if (valor !== null && !Number.isFinite(valor)) return;
-
+  function cambiarPunto(participante: string, casilla: number, valor: number | null) {
     setAviso("");
     setError("");
 
@@ -380,19 +422,11 @@ function PlanillaJurado({
                     {nombre}
                   </label>
 
-                  <input
+                  <CampoPuntuacion
                     id={`${tanda.id}-${entrada.id}-${posicion}`}
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    max="4"
-                    step="any"
-                    placeholder="—"
-                    value={puntos[posicion] ?? ""}
-                    disabled={!puedeEditar}
-                    onChange={(event) =>
-                      cambiarPunto(entrada.id, posicion, event.target.value)
-                    }
+                    valor={puntos[posicion] ?? null}
+                    deshabilitado={!puedeEditar}
+                    onCambio={(valor) => cambiarPunto(entrada.id, posicion, valor)}
                   />
                 </div>
               ))}

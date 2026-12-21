@@ -134,6 +134,39 @@ test('planilla completamente vacía se finaliza sin inventar puntos', async ({ p
   await expect(page.getByText('Tu planilla está finalizada', { exact: false })).toBeVisible();
   expect(envios[0].p_puntuaciones.every((f: unknown) => (f as { casillas: unknown[] }).casillas.every(p => p === null))).toBe(true);
 });
+test('acepta coma y punto en las notas decimales y guarda ambos como números', async ({ page }) => {
+  const { envios } = await preparar(page);
+  const metrica = page.getByRole('spinbutton', { name: 'Métrica', exact: true }).first();
+  const respuesta = page.getByRole('spinbutton', { name: 'Respuesta', exact: true }).first();
+  const guardar = page.getByRole('button', { name: 'Guardar borrador', exact: true });
+
+  await expect(metrica).toHaveAttribute('inputmode', 'decimal');
+  await metrica.pressSequentially('2,');
+  await expect(metrica).toHaveValue('2,');
+  await metrica.pressSequentially('5');
+  await expect(metrica).toHaveValue('2,5');
+  await respuesta.pressSequentially('2.5');
+  await expect(respuesta).toHaveValue('2.5');
+  await expect(page.getByText('2/2 casillas completas · Total: 5', { exact: true })).toBeVisible();
+
+  await respuesta.fill('4,5');
+  await guardar.click();
+  await expect(page.getByRole('alert')).toHaveText('Las puntuaciones deben estar entre 0 y 4.');
+  expect(envios).toHaveLength(0);
+  await respuesta.fill('2.5');
+  await guardar.click();
+  await expect(page.getByText('Borrador guardado.', { exact: true })).toBeVisible();
+  const puntos = [{ inscripcion_id: `mc1-${compA}`, casillas: [2.5, 2.5] }, { inscripcion_id: `mc2-${compA}`, casillas: [null, null] }];
+  expect(envios[0].p_puntuaciones).toEqual(puntos);
+
+  await page.reload();
+  await expect(metrica).toHaveValue('2.5');
+  await expect(respuesta).toHaveValue('2.5');
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', { name: 'Finalizar planilla', exact: true }).click();
+  await expect(page.getByText('Tu planilla está finalizada', { exact: false })).toBeVisible();
+  expect(envios[1].p_puntuaciones).toEqual(puntos);
+});
 test('reabre la planilla finalizada con cero y casillas vacías, completa y vuelve a finalizar', async ({ page }) => {
   const { reaperturas, envios } = await preparar(page);
   const metrica = page.getByRole('spinbutton').first();

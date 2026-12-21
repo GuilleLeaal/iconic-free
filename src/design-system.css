@@ -318,7 +318,7 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
 .participante-planilla-jurado h3 { font-size: 19px; margin-bottom: 9px; }
 .casillas-planilla-jurado { grid-template-columns: repeat(auto-fit,minmax(115px,1fr)); gap: 18px; margin-top: 24px; }
 .casillas-planilla-jurado label { margin: 0; font-size: 12px; }
-.aplicacion .planilla-jurado .casillas-planilla-jurado input[type="number"] { min-height: 58px; padding: 13px; font-size: 23px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; background: #192433; border-color: #3c4c62; }
+.aplicacion .planilla-jurado .casillas-planilla-jurado input { min-height: 58px; padding: 13px; font-size: 23px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; background: #192433; border-color: #3c4c62; }
 .total-planilla-jurado { color: #b4c0d0; padding-top: 16px; border-top: 1px solid var(--linea); font-size: 12px; margin-top: 22px; }
 .planilla-jurado .acciones-planilla-jurado { position: static; background: #18212e; border: 1px solid #42506a; border-radius: 13px; padding: 16px; gap: 12px; margin-top: 28px; box-shadow: 0 8px 30px #00000038; }
 .alta-participante-clasi { margin-top: 22px; padding-block: 18px; border-color: var(--linea); }
@@ -582,7 +582,7 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
   .participante-planilla-jurado { padding: 20px 17px; }
   .participante-planilla-jurado h3 { font-size: 18px; }
   .casillas-planilla-jurado { gap: 15px; margin-top: 21px; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .aplicacion .planilla-jurado .casillas-planilla-jurado input[type="number"] { min-height: 59px; font-size: 24px; }
+  .aplicacion .planilla-jurado .casillas-planilla-jurado input { min-height: 59px; font-size: 24px; }
   .navegacion-tandas-jurado { padding: 16px; gap: 12px; }
   .navegacion-tandas-jurado .boton { min-height: 40px; padding: 9px; font-size: 11px; }
   .planilla-jurado .acciones-planilla-jurado { bottom: 10px; padding: 13px; gap: 10px; }
@@ -740,8 +740,8 @@ summary { cursor: pointer; color: #d4dbe6; font-size: 13px; font-weight: 600; li
   border-color: var(--espacio-borde);
   background: var(--espacio-superficie);
 }
-.aplicacion .workspace[data-identidad-competencia] .casillas-planilla-jurado input[type="number"] {
+.aplicacion .workspace[data-identidad-competencia] .casillas-planilla-jurado input {
   background: color-mix(in srgb, var(--espacio-acento) 7%, var(--espacio-superficie-baja));
 }
-.aplicacion .workspace[data-identidad-competencia] .casillas-planilla-jurado input[type="number"]:not(:focus) { border-color: var(--espacio-borde); }
+.aplicacion .workspace[data-identidad-competencia] .casillas-planilla-jurado input:not(:focus) { border-color: var(--espacio-borde); }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
