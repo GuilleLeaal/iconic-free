@@ -68,7 +68,7 @@ export default function ClasificatoriasPanel({
     };
   }, [fecha.id, intento, onFechaActualizada]);
 
-  const necesitaClasis = datos?.sorteo?.plan.tipo === "clasificatorias" || fecha.armado_clasis === 'manual';
+  const necesitaClasis = datos?.sorteo ? datos.sorteo.plan.tipo === "clasificatorias" : fecha.armado_clasis === 'manual';
 
   const permiteInicio =
     necesitaClasis &&
@@ -186,6 +186,7 @@ export default function ClasificatoriasPanel({
                   .join(", ")}
                 {" · "}
                 {datos?.sorteo?.plan.clasifican} lugares para eliminatorias
+                {Boolean(datos.sorteo.plan.preclasificados?.length) && ` · ${datos.sorteo.plan.preclasificados?.length} preclasificados`}
               </p>
             )}
 

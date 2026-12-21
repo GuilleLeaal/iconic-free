@@ -7,6 +7,8 @@ const fechaPrueba = '00000000-0000-4000-8000-000000000004';
 async function preparar(page: Page, organizacion = false, global = false, conFecha = false, falloEliminar = false, falloRetiro = false) {
   const guardados: Record<string, { version: number; estado: string; puntuaciones: unknown }> = {};
   const envios: { p_tanda_id: string; p_puntuaciones: unknown[] }[] = [];
+  const reaperturas: { p_tanda_id: string; p_version: number }[] = [];
+  const tandasBloqueadas = new Set<string>();
   let intentosCorreo = 0;
   let fechaEliminada = false;
   const eliminaciones: Record<string, unknown>[] = [];
@@ -52,7 +54,7 @@ async function preparar(page: Page, organizacion = false, global = false, conFec
       const id = body.p_grupo_id.replace('grupo-', '');
       const tanda = `tanda-${id}`, voto = guardados[tanda];
       const entradas = [{ id: `mc1-${id}`, nombre: id === compA ? 'MC Iconic' : 'MC Otra', integrantes: ['MC'], version: 1 }, { id: `mc2-${id}`, nombre: 'MC Sin puntos', integrantes: ['MC2'], version: 1 }];
-      return json({ tandas: [{ id: tanda, grupo_id: body.p_grupo_id, numero: 1, entradas: entradas.filter(e=>!retirados.has(e.id)), retirados: entradas.filter(e=>retirados.has(e.id)), estado: 'en_curso', participantes_bloqueados: voto?.estado === 'finalizada', version: 1 + entradas.filter(e=>retirados.has(e.id)).length }], votos: voto ? [{ id: `voto-${id}`, tanda_id: tanda, jurado_id: usuario, ...voto }] : [] });
+      return json({ tandas: [{ id: tanda, grupo_id: body.p_grupo_id, numero: 1, entradas: entradas.filter(e=>!retirados.has(e.id)), retirados: entradas.filter(e=>retirados.has(e.id)), estado: voto?.estado === 'finalizada' ? 'finalizada' : 'en_curso', participantes_bloqueados: tandasBloqueadas.has(tanda), version: 1 + entradas.filter(e=>retirados.has(e.id)).length }], votos: voto ? [{ id: `voto-${id}`, tanda_id: tanda, jurado_id: usuario, ...voto }] : [] });
     }
     if (u.pathname.endsWith('/rpc/retirar_participante_clasi')) {
       retiros.push(body);
@@ -65,7 +67,16 @@ async function preparar(page: Page, organizacion = false, global = false, conFec
     if (u.pathname.endsWith('/rpc/guardar_votacion_clasificatoria')) {
       envios.push(body); const version = (guardados[body.p_tanda_id]?.version ?? 0) + 1;
       guardados[body.p_tanda_id] = { version, estado: body.p_finalizar ? 'finalizada' : 'borrador', puntuaciones: body.p_puntuaciones };
+      if (body.p_finalizar) tandasBloqueadas.add(body.p_tanda_id);
       return json(version);
+    }
+    if (u.pathname.endsWith('/rpc/reabrir_planilla_clasificatoria')) {
+      reaperturas.push(body);
+      const voto = guardados[body.p_tanda_id];
+      expect(voto.version).toBe(body.p_version);
+      expect(voto.estado).toBe('finalizada');
+      voto.estado = 'borrador';
+      return json(++voto.version);
     }
     throw new Error(`Solicitud sin fixture: ${req.method()} ${u.pathname}`);
   });
@@ -74,7 +85,7 @@ async function preparar(page: Page, organizacion = false, global = false, conFec
   await page.getByLabel('Correo', { exact: true }).fill('jurado@test.local');
   await page.getByLabel('Contraseña', { exact: true }).fill('password-test');
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
-  return { envios, eliminaciones, retiros };
+  return { envios, eliminaciones, retiros, reaperturas };
 }
 test('finaliza parcial, cancelar conserva cero, recarga borrador y bloquea retiros', async ({ page }) => {
   const { envios } = await preparar(page);
@@ -122,6 +133,31 @@ test('planilla completamente vacía se finaliza sin inventar puntos', async ({ p
   await page.getByRole('button', { name: 'Finalizar planilla', exact: true }).click();
   await expect(page.getByText('Tu planilla está finalizada', { exact: false })).toBeVisible();
   expect(envios[0].p_puntuaciones.every((f: unknown) => (f as { casillas: unknown[] }).casillas.every(p => p === null))).toBe(true);
+});
+test('reabre la planilla finalizada con cero y casillas vacías, completa y vuelve a finalizar', async ({ page }) => {
+  const { reaperturas, envios } = await preparar(page);
+  const metrica = page.getByRole('spinbutton').first();
+  const respuesta = page.getByRole('spinbutton').nth(1);
+  await metrica.fill('0');
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', { name: 'Finalizar planilla', exact: true }).click();
+  await expect(metrica).toBeDisabled();
+  const reabrir = page.getByRole('button', { name: 'Reabrir planilla', exact: true });
+  page.once('dialog', d => d.dismiss());
+  await reabrir.click();
+  expect(reaperturas).toHaveLength(0);
+  page.once('dialog', d => d.accept());
+  await reabrir.click();
+  await expect(metrica).toBeEnabled();
+  expect(reaperturas).toEqual([{ p_tanda_id: `tanda-${compA}`, p_version: 1 }]);
+  await expect(metrica).toHaveValue('0');
+  await expect(respuesta).toHaveValue('');
+  await expect(page.getByRole('button', { name: /Retirar por ausencia/ })).toHaveCount(0);
+  await respuesta.fill('4');
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', { name: 'Finalizar planilla', exact: true }).click();
+  await expect(page.getByText('Tu planilla está finalizada', { exact: false })).toBeVisible();
+  expect(envios[1].p_puntuaciones[0]).toEqual({ inscripcion_id: `mc1-${compA}`, casillas: [0, 4] });
 });
 test('cambiar competencia limpia pantalla y conserva borradores de su contexto', async ({ page }) => {
   await preparar(page);

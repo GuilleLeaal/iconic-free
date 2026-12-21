@@ -29,6 +29,7 @@ export type Sorteo = {
     total: number;
     integrantes_por_equipo: number;
     clasifican?: number;
+    preclasificados?: EntradaSorteo[];
     cruces?: CruceSorteo[];
     grupos?: GrupoClasi[];
   };

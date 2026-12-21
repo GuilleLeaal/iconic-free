@@ -263,6 +263,151 @@ test('configurar/copia preserva el modo; impide cambios que dejarían inscripcio
   } finally { await db.close(); }
 });
 
+test('el corte descuenta los preclasificados para distintos cupos y el repechaje solo define los lugares restantes', async () => {
+  const { db, q, rpc, asAdmin, date, judge, outsider } = await fixture();
+  try {
+    for (const [porCruce, fase, cupos, cantidadPre] of [[3, 'octavos', 24, 4], [2, 'dieciseisavos', 32, 3]]) {
+      const fecha = await date(porCruce, fase, false);
+      const ordinarios = cupos - cantidadPre + 3;
+      const preclasificados = [];
+      const puntajes = new Map();
+      const { clasi, sorteo } = await asAdmin(async () => {
+        for (let i = 0; i < cantidadPre - 1; i++) {
+          preclasificados.push(await rpc('crear_inscripcion_preclasificada', [fecha, '', [`Pre ${i}`]]));
+        }
+        const paraMarcar = await rpc('crear_inscripcion', [fecha, '', ['Pase directo']]);
+        await rpc('marcar_preclasificada', [paraMarcar, 1, true]);
+        preclasificados.push(paraMarcar);
+        const retirado = await rpc('crear_inscripcion_preclasificada', [fecha, '', ['Ausente']]);
+        await rpc('modificar_inscripcion', [retirado, 1, 'retirar']);
+        for (let i = 0; i < ordinarios; i++) {
+          const id = await rpc('crear_inscripcion', [fecha, '', [`MC ${i}`]]);
+          puntajes.set(id, (i === 3 ? 2 : i) / 16);
+        }
+        const sorteo = await rpc('generar_sorteo', [fecha]);
+        await assert.rejects(rpc('marcar_preclasificada', [paraMarcar, 2, false]), /antes de preparar/);
+        await rpc('guardar_planilla_fecha', [fecha, 'clasificatorias', ['Puntos'], 0]);
+        await rpc('configurar_jurado_fecha', [fecha, judge, 'clasi_a', true]);
+        return { clasi: await rpc('iniciar_clasificatorias', [fecha]), sorteo };
+      });
+      await assert.rejects(como(db, outsider, () => rpc('crear_inscripcion_preclasificada', [fecha, '', ['Ajeno']])), /permiso/);
+      assert.deepEqual(new Set(sorteo.plan.preclasificados.map(e => e.id)), new Set(preclasificados));
+      const tandas = await q('select t.* from public.tandas_clasificatorias t join public.grupos_clasificatorias g on g.id=t.grupo_id where g.clasificatoria_id=$1', [clasi]);
+      assert.equal(tandas.flatMap(t => t.entradas).length, ordinarios);
+      assert.ok(tandas.every(t => t.entradas.every(e => puntajes.has(e.id))));
+      for (const tanda of tandas) {
+        await como(db, judge, () => rpc('guardar_votacion_clasificatoria', [tanda.id,
+          tanda.entradas.map(e => ({ inscripcion_id: e.id, casillas: [puntajes.get(e.id)] })), 0, true]));
+      }
+      const ranking = await asAdmin(() => rpc('consultar_ranking_clasificatoria', [clasi]));
+      assert.equal(ranking.cupos_por_puntaje, cupos - cantidadPre);
+      assert.equal(ranking.efectivos, cupos);
+      assert.equal(ranking.corte.directos.length, cupos - cantidadPre - 1);
+      assert.equal(ranking.corte.cupos, 1);
+      assert.equal(ranking.corte.requiere_desempate, true);
+      const [ganador] = ranking.corte.empatados;
+      const ids = [...ranking.filas.filter(f => f.inscripcion_id === ganador || ranking.corte.directos.includes(f.inscripcion_id)).map(f => f.inscripcion_id),
+        ...ranking.preclasificados.map(e => e.id)];
+      const cruces = confirmableCrosses(buildInitialCrosses(ids, 'puntaje', porCruce, cupos / porCruce));
+      const sorteoId = await asAdmin(() => rpc('cerrar_clasificatorias_con_armado', [clasi, ranking.version, [ganador], 'Repechaje', 'puntaje', cruces]));
+      const iniciales = await q('select entradas from public.cruces_eliminatorias where sorteo_id=$1 and fase=$2 order by numero', [sorteoId, fase]);
+      assert.deepEqual(iniciales.flatMap(c => c.entradas.map(e => e.id)), ids);
+    }
+  } finally { await db.close(); }
+});
+
+test('preclasificar libera su lugar manual y el cuadro directo incluye a todos los preclasificados activos', async () => {
+  const { db, q, v, rpc, asAdmin, date, layout, version, save, add } = await fixture();
+  try {
+    const fecha = await date();
+    const round = randomUUID();
+    await save(fecha, [{ nombre: 'A', tandas: [{ id: round, posiciones: Array(5).fill(null) }] }], 0);
+    await add(fecha, round, 1, 'Desde ronda');
+    const primero = (await layout(fecha))[0].tandas[0].posiciones[0];
+    const segundo = await asAdmin(() => rpc('crear_inscripcion_preclasificada', [fecha, '', ['Directo']]));
+    await asAdmin(() => rpc('marcar_preclasificada', [primero, 1, true]));
+    assert.equal((await layout(fecha))[0].tandas[0].posiciones[0], null);
+    await asAdmin(async () => rpc('inscribir_en_ronda', [fecha, await version(fecha), round, 2, '', [], segundo]));
+    assert.equal(await v('select preclasificada from public.inscripciones where id=$1', [segundo]), false);
+    assert.equal((await layout(fecha))[0].tandas[0].posiciones[1], segundo);
+    await asAdmin(async () => rpc('marcar_preclasificada', [segundo, await v('select version from public.inscripciones where id=$1', [segundo]), true]));
+    const tercero = await asAdmin(() => rpc('crear_inscripcion_preclasificada', [fecha, '', ['Retirado']]));
+    await asAdmin(() => rpc('modificar_inscripcion', [tercero, 1, 'retirar']));
+    const sorteo = await asAdmin(() => rpc('iniciar_eliminatorias', [fecha]));
+    assert.equal(await asAdmin(() => rpc('iniciar_eliminatorias', [fecha])), sorteo);
+    const cruces = await q("select entradas from public.cruces_eliminatorias where sorteo_id=$1 and fase='octavos'", [sorteo]);
+    assert.deepEqual(new Set(cruces.flatMap(c => c.entradas.map(e => e.id))), new Set([primero, segundo]));
+
+    const llena = await date(2, 'octavos', false);
+    await asAdmin(async () => {
+      for (let i = 0; i < 17; i++) await rpc('crear_inscripcion_preclasificada', [llena, '', [`Pase ${i}`]]);
+      await assert.rejects(rpc('generar_sorteo', [llena]), /17 preclasificados y 16 cupos/);
+      const ultimo = await v("select id from public.inscripciones where fecha_id=$1 and nombre='Pase 16'", [llena]);
+      await rpc('marcar_preclasificada', [ultimo, 1, false]);
+      const { plan } = await rpc('generar_sorteo', [llena]);
+      assert.equal(plan.tipo, 'octavos');
+      assert.equal(plan.preclasificados.length, 16);
+      assert.equal(plan.cruces.flatMap(c => c.inscripciones).length, 16);
+      assert.ok(!plan.cruces.some(c => c.inscripciones.some(e => e.id === ultimo)));
+    });
+  } finally { await db.close(); }
+});
+
+test('reabrir una planilla de la 034 conserva los votos y bloquea el cierre hasta volver a finalizar', async () => {
+  const { db, q, v, rpc, asAdmin, competition, judge, outsider } = await fixture(34);
+  try {
+    const otro = randomUUID();
+    await q('insert into auth.users(id,email) values($1,$2)', [otro, 'otro-jurado@manual.test']);
+    await q("insert into public.vinculos_competencia(competencia_id,usuario_id,rol,estado) values($1,$2,'jurado','activo')", [competition, otro]);
+    const { fecha, clasi } = await asAdmin(async () => {
+      const fecha = await v("insert into public.fechas(competencia_id,nombre,jurados_por_grupo_clasi,armado_clasis) values($1,'Reapertura',2,'manual') returning id", [competition]);
+      const round = randomUUID();
+      await rpc('guardar_armado_clasificatorias', [fecha, 0, [{ nombre: 'A', tandas: [{ id: round, posiciones: Array(5).fill(null) }] }]]);
+      for (let i = 0; i < 2; i++) await rpc('inscribir_en_ronda', [fecha, i + 1, round, i + 1, '', [`MC ${i}`]]);
+      await rpc('guardar_planilla_fecha', [fecha, 'clasificatorias', ['Punto', 'Respuesta'], 0]);
+      for (const id of [judge, otro]) await rpc('configurar_jurado_fecha', [fecha, id, 'clasi_a', true]);
+      return { fecha, clasi: await rpc('iniciar_clasificatorias', [fecha]) };
+    });
+    const [tanda] = await q('select t.* from public.tandas_clasificatorias t join public.grupos_clasificatorias g on g.id=t.grupo_id where g.clasificatoria_id=$1', [clasi]);
+    const puntos = tanda.entradas.map(e => ({ inscripcion_id: e.id, casillas: [0, null] }));
+    const guardar = (id, notas, version) => como(db, id, () => rpc('guardar_votacion_clasificatoria', [tanda.id, notas, version, true]));
+    const reabrir = (id, version) => como(db, id, () => rpc('reabrir_planilla_clasificatoria', [tanda.id, version]));
+    const ranking = () => asAdmin(() => rpc('consultar_ranking_clasificatoria', [clasi]));
+    await guardar(judge, puntos, 0);
+    await guardar(otro, puntos, 0);
+    const antes = await ranking();
+    const [votoOtro] = await q('select * from public.votaciones_clasificatorias where tanda_id=$1 and jurado_id=$2', [tanda.id, otro]);
+    assert.equal(antes.lista_para_cerrar, true);
+    await db.exec(readFileSync('supabase/migrations/035_preclasificados_y_reapertura.sql', 'utf8'));
+    assert.equal((await ranking()).version, antes.version);
+    await assert.rejects(reabrir(outsider, 1), /revocado/);
+    await assert.rejects(reabrir(judge, 0), /cambió/);
+    assert.equal(await reabrir(judge, 1), 2);
+    await assert.rejects(reabrir(judge, 1), /cambió/);
+    const [voto] = await q('select * from public.votaciones_clasificatorias where tanda_id=$1 and jurado_id=$2', [tanda.id, judge]);
+    assert.deepEqual(voto.puntuaciones, puntos);
+    assert.equal(voto.estado, 'borrador');
+    assert.equal(voto.finalizado_en, null);
+    assert.deepEqual(await q('select * from public.votaciones_clasificatorias where id=$1', [votoOtro.id]), [votoOtro]);
+    const [reabierta] = await q('select estado, participantes_bloqueados from public.tandas_clasificatorias where id=$1', [tanda.id]);
+    assert.deepEqual(reabierta, { estado: 'en_curso', participantes_bloqueados: true });
+    const durante = await ranking();
+    assert.equal(durante.lista_para_cerrar, false);
+    assert.equal(durante.tandas_finalizadas, 0);
+    await assert.rejects(asAdmin(() => rpc('cerrar_clasificatorias_y_sortear_octavos', [clasi, antes.version])), /tabla cambió/);
+    await assert.rejects(asAdmin(() => rpc('cerrar_clasificatorias_y_sortear_octavos', [clasi, durante.version])), /Faltan planillas/);
+    const completados = puntos.map(e => ({ ...e, casillas: [0, 4] }));
+    assert.equal(await guardar(judge, completados, 2), 3);
+    const final = await ranking();
+    assert.equal(final.lista_para_cerrar, true);
+    assert.equal(final.tandas_finalizadas, 1);
+    assert.ok(final.filas.every(e => e.puntos === 4));
+    await asAdmin(() => rpc('cerrar_clasificatorias_y_sortear_octavos', [clasi, final.version]));
+    await assert.rejects(reabrir(judge, 3), /ya cerraron/);
+    assert.equal(await v('select count(*)::int from public.inscripciones where fecha_id=$1', [fecha]), 2);
+  } finally { await db.close(); }
+});
+
 test('actualizar 031 a 032 conserva votos, orden y cuadro histórico; el cierre anterior sigue siendo idempotente', async () => {
   const { db, q, v, rpc, asAdmin, competition, judge } = await fixture(31);
   try {

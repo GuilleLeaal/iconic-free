@@ -93,7 +93,10 @@ function CierreClasificatorias({
   const [mode, setMode] = useState<InitialDrawMode>('sorteo');
   const [manual, setManual] = useState<{ key: string; crosses: InitialCross[] } | null>(null);
   const selected = new Set([...ranking.corte.directos, ...(requiere ? ganadores : ranking.corte.empatados)]);
-  const finalists = ranking.filas.filter(f => selected.has(f.inscripcion_id));
+  const finalists = [
+    ...ranking.filas.filter(f => selected.has(f.inscripcion_id)),
+    ...(ranking.preclasificados ?? []).map(entrada => ({ inscripcion_id: entrada.id, entrada, puntos: null })),
+  ];
   const signature = finalists.map(f => f.inscripcion_id).join(',');
   const ids = useMemo(() => signature ? signature.split(',') : [], [signature]);
   const crossCount = ranking.fase_inicial === 'dieciseisavos' ? 16 : 8;
@@ -197,7 +200,7 @@ function CierreClasificatorias({
         <Check size={17} aria-hidden="true" />
         Cerrar clasis e iniciar eliminatorias
       </button>
-      {ranking.efectivos < 2 && <p className="mensaje-error">Se necesitan al menos dos inscripciones puntuadas para iniciar eliminatorias. Las planillas pueden finalizarse igualmente.</p>}
+      {ranking.efectivos < 2 && <p className="mensaje-error">Se necesitan al menos dos inscripciones clasificadas para iniciar eliminatorias. Las planillas pueden finalizarse igualmente.</p>}
       <p className="ayuda-resultados-clasi">
         La confirmación guarda los resultados y estos cruces en una sola operación.
         Revisá el corte y la vista previa antes de confirmar.
@@ -362,7 +365,13 @@ export default function ResultadosClasiPanel({
             <span>{ranking.completos}/{ranking.total} con planillas entregadas</span>
             <span>{ranking.clasifican} cupos para {ranking.fase_inicial ?? 'octavos'}</span>
           </div>
-          {!ranking.cierre && ranking.puntuados < ranking.clasifican && <p className="aviso-formato">Hay {ranking.puntuados} inscripciones puntuadas para {ranking.clasifican} cupos. Podés ajustar el formato antes de confirmar el cierre o conservarlo con pases libres.</p>}
+          {ranking.preclasificados && ranking.preclasificados.length > 0 && (
+            <p className="aviso-formato">
+              {ranking.preclasificados.length} preclasificados · {ranking.cupos_por_puntaje} cupos por clasificatorias.
+              <br />{ranking.preclasificados.map(entrada => entrada.nombre).join(' · ')}
+            </p>
+          )}
+          {!ranking.cierre && ranking.puntuados < (ranking.cupos_por_puntaje ?? ranking.clasifican) && <p className="aviso-formato">Hay {ranking.puntuados} inscripciones puntuadas para {ranking.cupos_por_puntaje ?? ranking.clasifican} cupos por clasificatorias. Podés ajustar el formato antes de confirmar el cierre o conservarlo con pases libres.</p>}
           <p className="ayuda-resultados-clasi">
             Se suman los puntos de todos los jurados. Solo cuentan las planillas
             finalizadas.

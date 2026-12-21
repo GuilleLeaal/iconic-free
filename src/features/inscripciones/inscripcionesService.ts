@@ -11,6 +11,7 @@ export type Inscripcion = {
   fecha_id: string;
   nombre: string;
   activa: boolean;
+  preclasificada: boolean;
   version: number;
   creado_en: string;
   integrantes: Integrante[];
@@ -31,6 +32,7 @@ export async function listarInscripciones(
         fecha_id,
         nombre,
         activa,
+        preclasificada,
         version,
         creado_en,
         integrantes:inscripcion_integrantes (
@@ -69,8 +71,9 @@ export async function anotarInscripcion(
   fechaId: string,
   nombre: string,
   integrantes: string[],
+  preclasificada = false,
 ): Promise<string> {
-  const { data, error } = await supabase.rpc("crear_inscripcion", {
+  const { data, error } = await supabase.rpc(preclasificada ? "crear_inscripcion_preclasificada" : "crear_inscripcion", {
     p_fecha_id: fechaId,
     p_nombre: nombre.trim(),
     p_integrantes: integrantes.map((alias) => alias.trim()),
@@ -91,6 +94,15 @@ export async function anotarInscripcion(
   }
 
   return data;
+}
+
+export async function marcarPreclasificada(inscripcion: Inscripcion, preclasificada: boolean): Promise<void> {
+  const { error } = await supabase.rpc("marcar_preclasificada", {
+    p_id: inscripcion.id,
+    p_version: inscripcion.version,
+    p_preclasificada: preclasificada,
+  });
+  if (error) throw new Error(error.code === "P0001" ? error.message : "No pudimos guardar el cambio de preclasificación.");
 }
 
 export async function modificarInscripcion(

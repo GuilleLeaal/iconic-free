@@ -14,6 +14,7 @@ import type { Fecha } from "../fechas/fechasService";
 import {
   anotarInscripcion,
   listarInscripciones,
+  marcarPreclasificada,
   modificarInscripcion,
 } from "./inscripcionesService";
 import type { Inscripcion } from "./inscripcionesService";
@@ -90,6 +91,7 @@ export default function InscripcionesPanel({
   const [inscripciones, setInscripciones] = useState<Inscripcion[]>([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  const [preclasificada, setPreclasificada] = useState(false);
   const [errorCarga, setErrorCarga] = useState("");
   const [errorFormulario, setErrorFormulario] = useState("");
   const [aviso, setAviso] = useState("");
@@ -186,12 +188,13 @@ export default function InscripcionesPanel({
     setGuardando(true);
 
     try {
-      await anotarInscripcion(fecha.id, borrador.nombre, integrantes);
+      await anotarInscripcion(fecha.id, borrador.nombre, integrantes, preclasificada);
 
       setBorrador({
         nombre: "",
         integrantes: Array.from({ length: cantidad }, () => ""),
       });
+      setPreclasificada(false);
 
       setAviso(esIndividual ? "Participante anotado." : "Equipo anotado.");
       setIntento((actual) => actual + 1);
@@ -208,6 +211,7 @@ export default function InscripcionesPanel({
   }
 
   const activas = inscripciones.filter((item) => item.activa);
+  const preclasificados = activas.filter((item) => item.preclasificada).length;
   const retiradas = inscripciones.filter((item) => !item.activa);
   const disponibles = mostrarRetirados ? inscripciones : activas;
 
@@ -232,7 +236,7 @@ export default function InscripcionesPanel({
   const operacionEnCurso = guardando || cambiandoEstado !== null;
   const idListado = `lista-inscripciones-${fecha.id}`;
 
-  async function cambiarEstado(inscripcion: Inscripcion) {
+  async function cambiarEstado(inscripcion: Inscripcion, preclasificar = false) {
     if (
       cambioEstadoEnCurso.current ||
       guardando ||
@@ -245,7 +249,7 @@ export default function InscripcionesPanel({
     const accion = inscripcion.activa ? "retirar" : "reactivar";
 
     if (
-      accion === "retirar" &&
+      !preclasificar && accion === "retirar" &&
       !window.confirm(
         `¿Retirar a "${inscripcion.nombre}" de esta fecha? Sus datos se conservarán.`,
       )
@@ -258,7 +262,11 @@ export default function InscripcionesPanel({
     setErrorAccion("");
 
     try {
-      await modificarInscripcion(inscripcion, accion);
+      if (preclasificar) {
+        await marcarPreclasificada(inscripcion, !inscripcion.preclasificada);
+      } else {
+        await modificarInscripcion(inscripcion, accion);
+      }
       setIntento((actual) => actual + 1);
     } catch (error) {
       setErrorAccion(
@@ -297,6 +305,13 @@ export default function InscripcionesPanel({
           Actualizar
         </button>
       </div>
+
+      {!cargando && preclasificados > 0 && fecha.cupos !== null && (
+        <p className="aviso-formato">
+          {preclasificados} preclasificados · {Math.max(fecha.cupos - preclasificados, 0)} cupos por clasificatorias
+          {preclasificados > fecha.cupos && ". El formato necesita más cupos para preparar el cuadro."}
+        </p>
+      )}
 
       {admiteInscripciones && !editando && (
         <form className="formulario-inscripcion" onSubmit={guardar}>
@@ -340,6 +355,11 @@ export default function InscripcionesPanel({
                 </div>
               ))}
             </div>
+
+            <label className="opcion-retirados">
+              <input type="checkbox" checked={preclasificada} onChange={(event) => setPreclasificada(event.target.checked)} />
+              Preclasificado · pasa directo a eliminatorias
+            </label>
 
             {errorBorrador && (
               <p className="mensaje-error" role="alert">
@@ -497,6 +517,7 @@ export default function InscripcionesPanel({
 
                   <div className="datos-inscripcion">
                     <h3>{inscripcion.nombre}</h3>
+                    {inscripcion.activa && inscripcion.preclasificada && <p className="texto-secundario">Preclasificado</p>}
 
                     {!esIndividual && (
                       <p className="texto-secundario">
@@ -527,6 +548,15 @@ export default function InscripcionesPanel({
                           aria-label={`Editar a ${inscripcion.nombre}`}
                         >
                           Editar
+                        </button>
+                      )}
+
+                      {inscripcion.activa && (
+                        <button className="boton boton-secundario" type="button"
+                          disabled={operacionEnCurso || cargando || editando !== null}
+                          onClick={() => void cambiarEstado(inscripcion, true)}
+                          aria-label={`${inscripcion.preclasificada ? "Quitar preclasificación de" : "Preclasificar a"} ${inscripcion.nombre}`}>
+                          {inscripcion.preclasificada ? "Quitar preclasificación" : "Preclasificar"}
                         </button>
                       )}
 

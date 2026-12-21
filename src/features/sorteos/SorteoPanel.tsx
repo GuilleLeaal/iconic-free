@@ -72,10 +72,15 @@ export default function SorteoPanel({
   const [error, setError] = useState('');
   const [intento, setIntento] = useState(0);
   const [cantidad, setCantidad] = useState<number | null>(null);
+  const [preclasificados, setPreclasificados] = useState(0);
   const operacionEnCurso = useRef(false);
 
   const admiteCambios =
     fecha.estado === 'borrador' || fecha.estado === 'inscripciones';
+  const cupos = fecha.cupos ?? 0;
+  const sobranPreclasificados = cupos > 0 && preclasificados > cupos;
+  const pasanSoloPreclasificados = cupos > 0 && preclasificados === cupos && (cantidad ?? 0) > cupos;
+  const preclasificadosGuardados = sorteo?.plan.preclasificados ?? [];
 
   useEffect(() => {
     let cancelado = false;
@@ -86,11 +91,17 @@ export default function SorteoPanel({
       onBloqueoChange(true);
 
       try {
-        const [actual, conteo] = await Promise.all([obtenerSorteo(fecha.id), supabase.from('inscripciones').select('id', { count: 'exact', head: true }).eq('fecha_id', fecha.id).eq('activa', true)]);
+        const contarActivas = () => supabase.from('inscripciones').select('id', { count: 'exact', head: true })
+          .eq('fecha_id', fecha.id).eq('activa', true);
+        const [actual, conteo, conteoPreclasificados] = await Promise.all([
+          obtenerSorteo(fecha.id), contarActivas(), contarActivas().eq('preclasificada', true),
+        ]);
+        if (!actual && (conteo.error || conteoPreclasificados.error)) throw new Error('No pudimos contar las inscripciones.');
 
         if (!cancelado) {
           setSorteo(actual);
           setCantidad(conteo.count);
+          setPreclasificados(conteoPreclasificados.count ?? 0);
           onBloqueoChange(actual !== null);
         }
       } catch (errorCarga) {
@@ -118,7 +129,7 @@ export default function SorteoPanel({
 
     const mensaje =
       accion === 'generar'
-        ? `¿Generar el sorteo? ${cantidad ?? 'Cantidad sin verificar'} inscripciones · Clasifican ${fecha.cupos ?? 'según configuración histórica'} · Inicio en ${fecha.fase_inicial ?? 'octavos'}. ${cantidad !== null && fecha.cupos && cantidad < fecha.cupos ? 'Se conservará la fase elegida con pases libres y vacantes. ' : ''}Quedarán bloqueadas las inscripciones hasta deshacer el sorteo.`
+        ? `¿Generar el sorteo? ${cantidad ?? 'Cantidad sin verificar'} inscripciones · Clasifican ${fecha.cupos ?? 'según configuración histórica'} · Inicio en ${fecha.fase_inicial ?? 'octavos'}. ${pasanSoloPreclasificados ? 'Los preclasificados ocupan todos los cupos. Los demás inscriptos quedan afuera del cuadro. ' : ''}${cantidad !== null && fecha.cupos && cantidad < fecha.cupos ? 'Se conservará la fase elegida con pases libres y vacantes. ' : ''}Quedarán bloqueadas las inscripciones hasta deshacer el sorteo.`
         : '¿Deshacer este sorteo? Se conservará en el historial y podrás modificar las inscripciones.';
 
     if (!window.confirm(mensaje)) return;
@@ -168,7 +179,8 @@ export default function SorteoPanel({
           Actualizar
         </button>
       </div>
-      {!sorteo && cantidad !== null && fecha.cupos && <p className="texto-secundario">Estimación, sin sorteo guardado: {cantidad} inscripciones · Clasifican {fecha.cupos} · Inicio en {fecha.fase_inicial} · {cantidad > fecha.cupos ? `Clasis en ${fecha.grupos_clasi ?? Math.min(3, Math.max(1, Math.ceil(cantidad / 50)))} grupos` : 'Sin clasis'} · Tandas de hasta {fecha.maximo_tanda ?? 5}.</p>}
+      {!sorteo && cantidad !== null && cupos > 0 && !sobranPreclasificados && <p className="texto-secundario">{cantidad} inscripciones · {cupos} cupos en {fecha.fase_inicial} · {cantidad > cupos && !pasanSoloPreclasificados ? `${cupos - preclasificados} cupos por clasificatorias · Tandas de hasta ${fecha.maximo_tanda ?? 5}` : 'Sin clasis'}.</p>}
+      {!sorteo && sobranPreclasificados && <p className="mensaje-error">Hay {preclasificados} preclasificados y {cupos} cupos. Elegí un formato con más cupos.</p>}
       {!sorteo && cantidad !== null && fecha.cupos && cantidad < fecha.cupos && <p className="aviso-formato">Hay {cantidad} inscripciones para {fecha.cupos} cupos. Podés cambiar el formato.</p>}
 
       {error && (
@@ -188,13 +200,17 @@ export default function SorteoPanel({
         <>
           <div className="resumen-sorteo">
             <span className="estado-fecha">Sorteo guardado</span>
-            <span>{sorteo.plan.total} inscripciones</span>
+            <span>{sorteo.plan.total} inscripciones{sorteo.plan.tipo === 'clasificatorias' && preclasificadosGuardados.length > 0 ? ' en clasificatorias' : ''}</span>
             <span>
               {sorteo.plan.tipo !== 'clasificatorias'
                 ? `Inicio en ${sorteo.plan.tipo}`
                 : `Clasificatorias · Clasifican ${sorteo.plan.clasifican}`}
             </span>
           </div>
+
+          {preclasificadosGuardados.length > 0 && <p className="nota-sorteo texto-secundario">
+            {preclasificadosGuardados.length} preclasificados · {preclasificadosGuardados.map(entrada => entrada.nombre).join(' · ')}
+          </p>}
 
           {sorteo.plan.tipo !== 'clasificatorias' ? (
             <>
@@ -251,7 +267,7 @@ export default function SorteoPanel({
           {admiteCambios && (
             <button
               className="boton boton-principal"
-              disabled={guardando || Boolean(error)}
+              disabled={guardando || Boolean(error) || sobranPreclasificados}
               onClick={() => void ejecutar('generar')}
             >
               {guardando ? (

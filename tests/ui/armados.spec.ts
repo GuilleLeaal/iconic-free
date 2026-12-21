@@ -3,15 +3,16 @@ import type { Page } from '@playwright/test';
 import type { ManualGroup } from '../../src/features/clasificatorias/armadoClasiService';
 import type { ConfirmedCross } from '../../src/features/eliminatorias/initialCrosses';
 
-async function prepare(page: Page, members = 1, results = false) {
+async function prepare(page: Page, members = 1, results = false, withPrequalified = false) {
   const usuario = '40000000-0000-4000-8000-000000000001', competencia = '40000000-0000-4000-8000-000000000002', fechaId = '40000000-0000-4000-8000-000000000003';
   const fecha = { id: fechaId, competencia_id: competencia, nombre: 'Fecha manual', estado: results ? 'en_curso' : 'inscripciones', integrantes_por_equipo: members,
     jurados_eliminatorias: 3, jurados_por_grupo_clasi: 1, fase_inicial: 'octavos', por_cruce: 3, cupos: 24, maximo_tanda: 5, grupos_clasi: null,
     clasis_modo: 'automaticas', armado_clasis: 'manual', llave_fija: false, configuracion_version: 1, fecha_evento: null, creado_en: '2026-11-09' };
   const user = { id: usuario, email: 'manual@test.local', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01' };
   const token = Buffer.from(JSON.stringify({ alg: 'HS256' })).toString('base64url') + '.' + Buffer.from(JSON.stringify({ sub: usuario, exp: Math.floor(Date.now() / 1000) + 3600, role: 'authenticated' })).toString('base64url') + '.test';
-  type Entry = { id: string; nombre: string; version: number; integrantes: string[] };
+  type Entry = { id: string; nombre: string; version: number; integrantes: string[]; preclasificada?: boolean };
   const entries: Entry[] = results ? Array.from({ length: 6 }, (_, i) => ({ id: `mc-${i + 1}`, nombre: `MC ${i + 1}`, version: 1, integrantes: [`MC ${i + 1}`] })) : [];
+  const prequalified = results && withPrequalified ? [{ id: 'pre-1', nombre: 'Pase directo', version: 1, integrantes: ['Pase directo'] }] : [];
   let layout = { version: 0, grupos: [] as ManualGroup[] };
   let started = results;
   let closed = false;
@@ -40,6 +41,21 @@ async function prepare(page: Page, members = 1, results = false) {
     if (url.pathname.endsWith('/jurados_clasificatorias') || url.pathname.endsWith('/votaciones_clasificatorias') || url.pathname.endsWith('/jurados_fecha') || url.pathname.endsWith('/planillas_fecha')) return json([]);
     if (url.pathname.endsWith('/rpc/buscar_jurados_competencia')) return json({ filas: [], hay_mas: false });
     if (url.pathname.endsWith('/rpc/guardar_armado_clasificatorias')) { layout = { version: layout.version + 1, grupos: body.p_grupos }; return json(layout); }
+    if (url.pathname.endsWith('/rpc/crear_inscripcion_preclasificada')) {
+      const id = 'entry-' + entries.length;
+      entries.push({ id, nombre: body.p_integrantes[0], integrantes: body.p_integrantes, version: 1, preclasificada: true });
+      return json(id);
+    }
+    if (url.pathname.endsWith('/rpc/marcar_preclasificada')) {
+      const entry = entries.find(e => e.id === body.p_id)!;
+      entry.preclasificada = body.p_preclasificada;
+      entry.version++;
+      for (const round of layout.grupos.flatMap(g => g.tandas)) {
+        round.posiciones = round.posiciones.map(id => id === entry.id ? null : id);
+      }
+      layout.version++;
+      return json(null);
+    }
     if (url.pathname.endsWith('/rpc/inscribir_en_ronda')) {
       const id = 'entry-' + entries.length;
       entries.push({ id, nombre: members === 1 ? body.p_integrantes[0] : body.p_nombre || body.p_integrantes.join(' / '), integrantes: body.p_integrantes, version: 1 });
@@ -48,11 +64,12 @@ async function prepare(page: Page, members = 1, results = false) {
     }
     if (url.pathname.endsWith('/rpc/iniciar_clasificatorias')) { started = true; fecha.estado = 'en_curso'; return json('clasi'); }
     if (url.pathname.endsWith('/rpc/consultar_ranking_clasificatoria')) return json({
-      clasificatoria_id: 'clasi', fecha_id: fechaId, estado: closed ? 'finalizada' : 'en_curso', fecha_estado: 'en_curso', clasifican: 24, efectivos: 6, puntuados: 6,
+      clasificatoria_id: 'clasi', fecha_id: fechaId, estado: closed ? 'finalizada' : 'en_curso', fecha_estado: 'en_curso', clasifican: 24, efectivos: 6 + prequalified.length, puntuados: 6,
+      preclasificados: prequalified, cupos_por_puntaje: 24 - prequalified.length,
       fase_inicial: 'octavos', casillas: ['Puntos'], total: 6, completos: 6, lista_para_cerrar: true, jurados_consistentes: true, tandas_total: 2, tandas_finalizadas: 2,
       filas: entries.map((e, i) => ({ inscripcion_id: e.id, entrada: e, grupo: 'A', tanda: 1, puesto: i + 1, completa: true, sin_puntuar: false, puntos: 9 - i, jurados_esperados: 1, jurados_finalizados: 1, detalle_jurados: [] })),
       corte: { puntos: 4, directos: entries.map(e => e.id), empatados: [], cupos: 0, requiere_desempate: false }, version: 'v1',
-      cierre: closed ? { clasificados: entries, ganadores_desempate: [], nota_desempate: null, cerrado_en: '2026-11-09' } : null,
+      cierre: closed ? { clasificados: [...entries, ...prequalified], ganadores_desempate: [], nota_desempate: null, cerrado_en: '2026-11-09' } : null,
     });
     if (url.pathname.endsWith('/rpc/cerrar_clasificatorias_con_armado')) { submissions.push(body); closed = true; return json('sorteo'); }
     throw Error('Solicitud sin fixture: ' + url.pathname);
@@ -99,6 +116,36 @@ for (const members of [1, 2, 5]) test(`clasis manual: hasta ${members} integrant
   await expect(page.getByRole('heading', { name: 'Tanda 1', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tanda 2', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Clasis B', exact: true })).toHaveCount(0);
+});
+
+test('anotar un preclasificado y mover otra inscripción fuera de la ronda actualiza los cupos', async ({ page }) => {
+  const { getLayout } = await prepare(page);
+  const section = page.getByRole('region', { name: 'Preclasificados', exact: true });
+  await section.getByRole('button', { name: 'Inscribir preclasificado', exact: true }).click();
+  await page.getByLabel('Alias', { exact: true }).fill('Directo');
+  await page.locator('form.formulario-inscripcion').getByRole('button', { name: 'Inscribir preclasificado', exact: true }).click();
+  await expect(section.getByText('Directo', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Agregar clasi A', exact: true }).click();
+  await page.getByRole('button', { name: 'Agregar ronda a Clasi A', exact: true }).click();
+  await page.getByRole('button', { name: 'Inscribir en Clasi A · Ronda 1 · Lugar 1', exact: true }).click();
+  await page.getByLabel('Alias', { exact: true }).fill('Cambio de ronda');
+  await page.getByRole('button', { name: 'Inscribir en este lugar', exact: true }).click();
+  await page.getByRole('button', { name: 'Preclasificar a Cambio de ronda', exact: true }).click();
+  await expect(section.getByText('Cambio de ronda', { exact: true })).toBeVisible();
+  await expect(section.getByText(/22 cupos por clasificatorias/)).toBeVisible();
+  expect(getLayout().grupos[0].tandas[0].posiciones[0]).toBeNull();
+});
+
+test('Resultados muestra el cupo descontado y envía al preclasificado con el cuadro confirmado', async ({ page }) => {
+  const { submissions } = await prepare(page, 1, true, true);
+  await expect(page.getByText(/23 cupos por clasificatorias\./).first()).toBeVisible();
+  await page.getByRole('combobox', { name: 'Armado de cruces', exact: true }).selectOption('puntaje');
+  await expect(page.locator('.armado-cruces').getByText('Pase directo · Preclasificado')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', { name: 'Cerrar clasis e iniciar eliminatorias', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ver eliminatorias', exact: true })).toBeVisible();
+  expect(submissions[0].p_cruces.flatMap(c => c.inscripciones)).toEqual(['mc-1', 'mc-2', 'mc-3', 'mc-4', 'mc-5', 'mc-6', 'pre-1']);
 });
 
 for (const mode of ['puntaje', 'manual', 'sorteo']) test(`vista previa y confirmación exacta de cruces por ${mode}`, async ({ page }, info) => {

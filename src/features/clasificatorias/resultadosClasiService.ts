@@ -28,6 +28,8 @@ export type RankingClasi = {
   estado: "en_curso" | "finalizada";
   fecha_estado: string;
   clasifican: number;
+  preclasificados?: EntradaClasi[];
+  cupos_por_puntaje?: number;
   efectivos: number;
   puntuados: number;
   fase_inicial: string;

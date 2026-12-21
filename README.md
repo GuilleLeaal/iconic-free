@@ -18,7 +18,7 @@ npm run build
 npm run lint
 ```
 
-El frontend requiere el esquema hasta 034 y el bootstrap. Las simulaciones de
+El frontend requiere el esquema hasta 035 y el bootstrap. Las simulaciones de
 API se utilizan únicamente en las pruebas de navegador.
 
 La interfaz cierra la sesión tras 60 minutos sin interacción o a las 12 horas,
@@ -32,11 +32,12 @@ respaldo y ejecutar `supabase/preflight.sql`, que contiene solo lecturas.
 Comparar sus funciones, ACL, RLS, tablas, constraints, índices, triggers y vistas
 con el repo. No declarar aplicada una migración basándose solo en Git.
 
-- Base nueva con Supabase Auth: aplicar 001–034 en orden, una vez cada archivo.
-- Base con exactamente 001–015: aplicar **solo 016–034**, en orden.
-- Si ya aplicaste hasta 033, ejecutar **solo 034_cruces_guardados_y_reemplazo_jurados.sql** antes de publicar el frontend.
-- Si ya aplicaste hasta 032, ejecutar **033_equipos_incompletos.sql** y después 034. La 033 permite equipos de 1 al máximo configurado. Ver [actualización 033](docs/ACTUALIZACION_033.md).
-- Para cualquier base anterior, completar los pasos que siguen hasta 032 y después aplicar 033 y 034.
+- Base nueva con Supabase Auth: aplicar 001–035 en orden, una vez cada archivo.
+- Base con exactamente 001–015: aplicar **solo 016–035**, en orden.
+- Si ya aplicaste hasta 034, ejecutar **035_preclasificados_y_reapertura.sql** antes de publicar el frontend.
+- Si ya aplicaste hasta 033, ejecutar 034 y 035 en orden.
+- Si ya aplicaste hasta 032, ejecutar **033_equipos_incompletos.sql** y después 034 y 035. La 033 permite equipos de 1 al máximo configurado. Ver [actualización 033](docs/ACTUALIZACION_033.md).
+- Para cualquier base anterior, completar los pasos que siguen hasta 032 y después aplicar 033–035.
 - Si ya aplicaste hasta 031, ejecutar **solo 032_armados_manuales.sql** antes de publicar el frontend. Ver [actualización 032](docs/ACTUALIZACION_032.md).
 - Si ya aplicaste hasta 030, ejecutar **031_nombre_equipo_opcional.sql** y **032_armados_manuales.sql**, en ese orden. La 031 permite dejar vacío el nombre del equipo y usar los alias de los integrantes.
 - Si ya aplicaste hasta 028, ejecutar **029_borrado_definitivo.sql** y **030_nombres_de_usuario.sql**, en ese orden, y después 031 y 032 antes de publicar el nuevo frontend. Ver [actualización 029–030](docs/ACTUALIZACION_029_030.md).
@@ -86,6 +87,7 @@ agregan sin rellenar autores ni timestamps históricos desconocidos.
 | 032 | Clasis manuales con inscripción por ronda y cruces iniciales por sorteo, puntaje o manuales |
 | 033 | Equipos de 1 al máximo del formato en altas, edición y altas tardías |
 | 034 | Cuadro directo según el sorteo guardado y reemplazo de jurados con planillas pendientes |
+| 035 | Preclasificados por fecha y reapertura de planillas por el jurado |
 
 La actualización deja inicialmente las fechas antiguas sin competencia y sin
 acceso. En una ventana de mantenimiento, aplicar todos los correctivos y luego
@@ -206,6 +208,12 @@ APIs contrastadas con documentación oficial:
   jurados, altas tardías y votaciones mantienen el circuito existente. Este modo
   prepara clasis incluso si no se supera el cupo; el modo por sorteo mantiene la
   regla actual de clasificatorias solo al superar el cupo.
+- En **Inscripciones**, marcá quiénes pasan directo a eliminatorias antes del
+  sorteo o del inicio de las clasis. Cada inscripción preclasificada ocupa un
+  cupo del formato. Con 24 cupos y 4 preclasificados, quedan 20 por puntaje.
+  Si hay más preclasificados que lugares, ajustá el formato antes de armar
+  el cuadro. Por puntaje, los preclasificados se ubican después de quienes
+  cuentan con notas.
 - Al cerrar clasis, elegir **Por sorteo**, **Por puntaje** o **Manual** para los
   cruces de la fase inicial. Por puntaje agrupa los totales de mayor a menor:
   1–2 / 3–4 en duelos, 1–2–3 / 4–5–6 en triangulares, etc. Los empates conservan
@@ -221,7 +229,10 @@ APIs contrastadas con documentación oficial:
   `null` permanece vacío y `0` cuenta. Solo se suman números de planillas
   finalizadas. Quien no tiene ninguna nota queda sin puesto/puntos y fuera del
   corte/repechaje. El cierre clasifica la cantidad efectiva con pases libres;
-  menos de dos puntuados permite entregar planillas pero no iniciar el cuadro.
+  se requieren dos clasificados como mínimo para iniciar el cuadro.
+- El jurado puede **Reabrir planilla** hasta que organización cierre las clasis.
+  Se conservan sus notas y el listado de la tanda. El resultado vuelve a quedar
+  pendiente hasta que vuelva a finalizar.
 
 ## Pruebas
 

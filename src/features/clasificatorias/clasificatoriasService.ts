@@ -48,6 +48,7 @@ type SorteoClasi = {
     tipo: "dieciseisavos" | "octavos" | "clasificatorias";
     total: number;
     clasifican?: number;
+    preclasificados?: EntradaClasi[];
     grupos?: { nombre: string; total: number }[];
   };
 };

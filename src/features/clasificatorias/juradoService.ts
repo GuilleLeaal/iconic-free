@@ -135,6 +135,20 @@ export async function guardarPuntuaciones(
 
   return data;
 }
+
+export async function reabrirPlanilla(tandaId: string, version: number): Promise<number> {
+  const { data, error } = await supabase.rpc("reabrir_planilla_clasificatoria", {
+    p_tanda_id: tandaId,
+    p_version: version,
+  });
+
+  if (error?.code === "P0001") throw new Error(error.message);
+  if (error || typeof data !== "number") {
+    throw new Error("No pudimos confirmar la reapertura. Actualizá antes de reintentar.");
+  }
+  return data;
+}
+
 export type SolicitudAltaClasi = {
   solicitudId: string;
   grupoId: string;

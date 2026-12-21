@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, LoaderCircle, RefreshCw, Save, UserMinus } from "lucide-react";
+import { Check, LoaderCircle, RefreshCw, RotateCcw, Save, UserMinus } from "lucide-react";
 
 import {
   cargarGruposJurado,
   guardarPuntuaciones,
+  reabrirPlanilla,
   retirarParticipanteClasi,
 } from "./juradoService";
 import type {
@@ -123,8 +124,7 @@ function PlanillaJurado({
   useEffect(() => {
     if (bloqueado) return;
     if (finalizada) {
-      // No borrar una copia local diferente: puede ser útil para revisar
-      // un conflicto, aunque la planilla finalizada ya no se puede modificar.
+      // Conservar los borradores de este navegador hasta decidir qué recuperar.
       return;
     }
     persistir(planilla);
@@ -150,6 +150,9 @@ function PlanillaJurado({
     !desactualizada &&
     tanda?.estado === "en_curso" &&
     grupo.clasificatoria.estado === "en_curso";
+
+  const admiteReapertura = finalizada && !tanda?.planilla_cubierta &&
+    grupo.clasificatoria.estado === "en_curso" && grupo.clasificatoria.fecha.estado === "en_curso";
 
   const visibles = finalizada ? guardada.puntuaciones : editor.puntuaciones;
 
@@ -219,7 +222,7 @@ function PlanillaJurado({
     if (
       finalizar &&
       !window.confirm(
-        `¿Finalizar tu planilla? Quedan ${puntos.filter(p => p === null).length} casillas vacías. Sin puntuar: ${tanda.entradas.filter(e => editor.puntuaciones.find(f => f.inscripcion_id === e.id)?.casillas.every(p => p === null)).map(e => e.nombre).join(", ") || "nadie"}. Después no podrás cambiar las puntuaciones.`,
+        `¿Finalizar tu planilla? Quedan ${puntos.filter(p => p === null).length} casillas vacías. Sin puntuar: ${tanda.entradas.filter(e => editor.puntuaciones.find(f => f.inscripcion_id === e.id)?.casillas.every(p => p === null)).map(e => e.nombre).join(", ") || "nadie"}. Podés reabrirla hasta que se cierren las clasificatorias.`,
       )
     ) {
       return;
@@ -253,6 +256,33 @@ function PlanillaJurado({
           ? errorGuardado.message
           : "No pudimos confirmar el guardado.",
       );
+    } finally {
+      guardadoEnCurso.current = false;
+      setGuardando(false);
+      onOcupado(false);
+      onActualizar();
+    }
+  }
+
+  async function reabrir() {
+    if (!tanda || !admiteReapertura || bloqueado || guardadoEnCurso.current) return;
+    if (!window.confirm("¿Reabrir tu planilla? Se conservarán las notas y quedará pendiente hasta que vuelvas a finalizarla.")) return;
+
+    guardadoEnCurso.current = true;
+    setGuardando(true);
+    onOcupado(true);
+    setError("");
+    setAviso("");
+    try {
+      const version = await reabrirPlanilla(tanda.id, guardada.version);
+      const estado = { ...guardada, version };
+      const nueva = { editor: estado, guardada: estado, origen: estado };
+      persistir(nueva);
+      setPlanilla(nueva);
+      setFinalizada(false);
+      setAviso("Planilla reabierta. Las notas se conservaron.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No pudimos reabrir la planilla.");
     } finally {
       guardadoEnCurso.current = false;
       setGuardando(false);
@@ -394,6 +424,15 @@ function PlanillaJurado({
         <p className="mensaje-guardado" role="status">
           {aviso}
         </p>
+      )}
+
+      {admiteReapertura && (
+        <div className="acciones-planilla-jurado">
+          <button type="button" className="boton boton-secundario" disabled={bloqueado || guardando} onClick={() => void reabrir()}>
+            <RotateCcw size={17} aria-hidden="true" />
+            {guardando ? "Reabriendo…" : "Reabrir planilla"}
+          </button>
+        </div>
       )}
 
       {!finalizada && tanda.entradas.length > 0 && (

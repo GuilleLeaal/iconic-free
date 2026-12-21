@@ -158,7 +158,8 @@ export default function GestionFecha({ fecha, onFechaActualizada, onConfiguracio
       ) : (
         <>
           {seccion === "inscripciones" && (fecha.armado_clasis === 'manual' && ['borrador', 'inscripciones'].includes(fecha.estado) ?
-            <ManualClasiPanel key={fecha.id} fecha={fecha} bloqueado={bloqueado} onContinue={() => cambiarSeccion('clasificatorias')} /> :
+            <ManualClasiPanel key={fecha.id} fecha={fecha} bloqueado={bloqueado}
+              onContinue={() => cambiarSeccion('clasificatorias')} onEliminatorias={() => cambiarSeccion('eliminatorias')} /> :
             <InscripcionesPanel
               key={fecha.id}
               fecha={fecha}
