@@ -94,7 +94,7 @@ export default function ManualClasiPanel({ fecha, bloqueado, onContinue, onElimi
 
   return <section className="panel inscripciones-panel manual-clasi-panel">
     <div className="cabecera-inscripciones"><div><h2>Inscripciones y clasis</h2>
-      {!loading && !loadError && <p className="texto-secundario">{registered} anotados</p>}
+      {!loading && !loadError && <p className="texto-secundario">{registered} anotados · {prequalified.length} preclasificados</p>}
       <p className="texto-secundario">Agregá rondas e inscribí a cada participante en el lugar que elijas.</p></div>
       <button type="button" className="boton boton-secundario" disabled={loading || saving || Boolean(editing)} onClick={() => setAttempt(a => a + 1)}><RefreshCw size={17} />Actualizar</button>
     </div>
@@ -140,7 +140,7 @@ export default function ManualClasiPanel({ fecha, bloqueado, onContinue, onElimi
     {loading && <p role="status"><LoaderCircle size={18} className="girando" /> Cargando armado…</p>}
     {!loadError && <fieldset className="manual-board" disabled={loading || saving || !editable || editingLayout}>
       <section className="grupo-clasificatoria" aria-label="Preclasificados">
-        <div className="cabecera-armado"><h3>Preclasificados ({prequalified.length})</h3>
+        <div className="cabecera-armado"><h3>Preclasificados</h3>
           <button type="button" className="boton boton-secundario" onClick={() => { setAddingPrequalified(true); setError(''); }}><Plus size={16} />Inscribir preclasificado</button>
         </div>
         {!loading && fecha.cupos !== null && prequalified.length > 0 && <p className="texto-secundario">{Math.max(fecha.cupos - prequalified.length, 0)} cupos por clasificatorias. Para pasar un preclasificado a clasificatorias, elegilo desde un lugar libre.</p>}

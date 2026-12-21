@@ -287,7 +287,7 @@ export default function InscripcionesPanel({
         <div>
           <h2>{esIndividual ? "Participantes" : "Equipos"}</h2>
           <p className="texto-secundario">
-            {cargando ? "Cargando inscripciones…" : `${anotados} anotados`}
+            {cargando ? "Cargando inscripciones…" : `${anotados} anotados · ${preclasificados} preclasificados`}
           </p>
         </div>
 
@@ -305,7 +305,7 @@ export default function InscripcionesPanel({
 
       {!cargando && preclasificados > 0 && fecha.cupos !== null && (
         <p className="aviso-formato">
-          {preclasificados} preclasificados · {Math.max(fecha.cupos - preclasificados, 0)} cupos por clasificatorias
+          {Math.max(fecha.cupos - preclasificados, 0)} cupos por clasificatorias
           {preclasificados > fecha.cupos && ". El formato necesita más cupos para preparar el cuadro."}
         </p>
       )}

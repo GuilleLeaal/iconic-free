@@ -60,11 +60,11 @@ test('anotados por sorteo excluye preclasificados y retirados', async ({ page })
   { id: 'directo', nombre: 'Sur', version: 1, integrantes: ['Sur'], preclasificada: true },
   { id: 'retirado', nombre: 'Este', version: 1, integrantes: ['Este'], activa: false },
  ]);
- await expect(page.getByText('2 anotados', { exact: true })).toBeVisible();
+ await expect(page.getByText('2 anotados · 1 preclasificados', { exact: true })).toBeVisible();
  await expect(page.getByRole('heading', { name: 'Sur', exact: true })).toBeVisible();
  await page.getByRole('checkbox', { name: 'Mostrar retirados (1)' }).check();
  await expect(page.getByRole('heading', { name: 'Este', exact: true })).toBeVisible();
- await expect(page.getByText('2 anotados', { exact: true })).toBeVisible();
+ await expect(page.getByText('2 anotados · 1 preclasificados', { exact: true })).toBeVisible();
 });
 
 test('alta tardía incompleta pendiente se recupera tras recargar sin duplicar el equipo',async({page})=>{
