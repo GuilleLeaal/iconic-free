@@ -441,6 +441,46 @@ test('una fecha vencida permite completar y corregir el cuadro existente sin rea
   } finally { await db.close(); }
 });
 
+test('sin Cron, la consulta cierra fechas vencidas dentro del alcance del jurado y de organización', async () => {
+  const { db, q, v, rpc, asAdmin, judge, outsider, admin, competition, date } = await fixture(36);
+  try {
+    const anterior = await date();
+    const estado = id => v('select estado from public.fechas where id=$1', [id]);
+    await q("update public.fechas set fecha_evento='2000-08-19' where id=$1", [anterior]);
+    await db.exec(readFileSync('supabase/migrations/037_sincronizar_fechas_vencidas.sql', 'utf8'));
+    assert.equal(await estado(anterior), 'finalizada');
+
+    const asignada = await date(2, 'octavos', false);
+    const sinAsignar = await date(2, 'octavos', false);
+    const futura = await date();
+    const sinDia = await date();
+    const otraCompetencia = await asAdmin(() => rpc('crear_competencia', ['Otra liga']));
+    const ajena = await asAdmin(() => v("insert into public.fechas(competencia_id,nombre,fecha_evento) values($1,'Otra fecha','2000-08-19') returning id", [otraCompetencia]));
+    await asAdmin(() => rpc('configurar_jurado_fecha', [asignada, judge, 'clasi_a', true]));
+    await q("update public.fechas set fecha_evento='2000-08-19', estado='en_curso' where id=any($1::uuid[])", [[asignada, sinAsignar]]);
+    await q("update public.fechas set fecha_evento='2099-08-19' where id=$1", [futura]);
+    const sincronizar = (actor, comp = competition) => como(db, actor, () => rpc('sincronizar_fechas_vencidas', [comp]));
+
+    await assert.rejects(sincronizar(outsider), /No tenés acceso/);
+    await assert.rejects(sincronizar(judge, otraCompetencia), /No tenés acceso/);
+    await assert.rejects(sincronizar(admin, null), /No tenés acceso/);
+    assert.equal(await sincronizar(judge), 1);
+    assert.equal(await sincronizar(judge), 0);
+    assert.equal(await estado(asignada), 'finalizada');
+    assert.equal(await estado(sinAsignar), 'en_curso');
+    assert.equal(await estado(ajena), 'borrador');
+
+    await q("insert into public.vinculos_competencia(competencia_id,usuario_id,rol,estado) values($1,$2,'organizacion','activo')", [competition, outsider]);
+    assert.equal(await sincronizar(outsider), 1);
+    assert.equal(await estado(sinAsignar), 'finalizada');
+    assert.equal(await estado(ajena), 'borrador');
+    assert.equal(await estado(futura), 'borrador');
+    assert.equal(await estado(sinDia), 'borrador');
+    assert.equal(await v('select private.finalizar_fechas_vencidas()'), 1);
+    assert.equal(await estado(ajena), 'finalizada');
+  } finally { await db.close(); }
+});
+
 test('reabrir una planilla de la 034 conserva los votos y bloquea el cierre hasta volver a finalizar', async () => {
   const { db, q, v, rpc, asAdmin, competition, judge, outsider } = await fixture(34);
   try {

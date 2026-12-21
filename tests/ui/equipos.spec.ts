@@ -20,6 +20,7 @@ async function preparar(page:Page,cantidad:number,jurado=false,perderRespuesta=f
   if(u.pathname.endsWith('/perfiles')) return json({id:usuario,nombre:'organizacion',nombre_usuario:'organizacion'});
   if(u.pathname.endsWith('/rpc/mis_contextos')) return json({administrador:false,competencias:[{id:competencia,nombre:'Iconic',organizacion:!jurado,jurado}]});
   if(u.pathname.endsWith('/rpc/mis_invitaciones')) return json([]);
+  if(u.pathname.endsWith('/rpc/sincronizar_fechas_vencidas')) return json(0);
   if(u.pathname.endsWith('/fechas')) return json(u.searchParams.has('id')?fecha:[fecha]);
   if(u.pathname.endsWith('/sorteos')) return json(null);
   if(u.pathname.endsWith('/inscripciones')) return json(inscripciones.map(e=>({...e,fecha_id:fechaId,activa:e.activa ?? true,creado_en:'2026-11-03',integrantes:e.integrantes.map((alias,i)=>({id:e.id+'-'+i,alias,orden:i+1}))})));

@@ -49,7 +49,15 @@ export const columnas = `
   creado_en
 `;
 
+export async function sincronizarFechasVencidas(competenciaId: string): Promise<void> {
+  const { error } = await supabase.rpc('sincronizar_fechas_vencidas', {
+    p_competencia_id: competenciaId,
+  });
+  if (error) throw error;
+}
+
 export async function listarFechas(competenciaId: string): Promise<Fecha[]> {
+  await sincronizarFechasVencidas(competenciaId);
   const { data, error } = await supabase
     .from('fechas')
     .select(columnas)

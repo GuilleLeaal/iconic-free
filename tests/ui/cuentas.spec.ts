@@ -20,6 +20,7 @@ async function preparar(page:Page,{global=true,falloBorrado=false,invitacion=fal
   if(u.pathname.endsWith('/perfiles')) return json({id:actor,nombre:nombreUsuario??'Cuenta personal',nombre_usuario:nombreUsuario});
   if(u.pathname.endsWith('/rpc/mis_contextos')) return json({administrador:global,competencias:[...(!competenciaEliminada?[{id:comp,nombre:'Iconic',organizacion:true,jurado:false}]:[]),{id:otra,nombre:'Otra competencia',organizacion:true,jurado:false}]});
   if(u.pathname.endsWith('/rpc/mis_invitaciones')||u.pathname.endsWith('/fechas')) return json([]);
+  if(u.pathname.endsWith('/rpc/sincronizar_fechas_vencidas')) return json(0);
   if(u.pathname.endsWith('/rpc/buscar_invitaciones')) return json({filas:[],hay_mas:false});
   if(u.pathname.endsWith('/rpc/buscar_competencias')) return json({filas:[...(!competenciaEliminada?[{id:comp,nombre:'Iconic',activa:true}]:[]),{id:otra,nombre:'Otra competencia',activa:true}],hay_mas:false});
   if(u.pathname.endsWith('/rpc/buscar_cuentas')) return json({filas:[{id:actor,nombre:nombreUsuario??'Cuenta personal',email:'admin@prueba.local',vinculos:[]},...(!usuarioEliminado?[{id:objetivo,nombre:'jurado_uy',email:'jurado@prueba.local',vinculos:[{competencia_id:comp,competencia:'Iconic',rol:'jurado',estado:'activo'}]}]:[])],hay_mas:false});

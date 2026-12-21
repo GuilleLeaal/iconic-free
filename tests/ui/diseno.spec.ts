@@ -33,6 +33,7 @@ async function escenario(page: Page, tandasFecha = tandas) {
   if(u.pathname.endsWith('/perfiles')) return json({id:usuario,nombre:'Organización Iconic'});
   if(u.pathname.endsWith('/rpc/mis_contextos')) return json({administrador:true,competencias:[{id:competencia,nombre:'Iconic',organizacion:true,jurado:true}]});
   if(u.pathname.endsWith('/rpc/mis_invitaciones')) return json([]);
+  if(u.pathname.endsWith('/rpc/sincronizar_fechas_vencidas')) return json(0);
   if(u.pathname.endsWith('/fechas')) {
    const id=u.searchParams.get('id')?.replace('eq.','');
    return json(id?fechas.find(f=>f.id===id)??fecha:fechas);

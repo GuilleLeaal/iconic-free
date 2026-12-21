@@ -6,7 +6,7 @@ import type { ConfirmedCross } from '../../src/features/eliminatorias/initialCro
 
 async function prepare(page: Page, members = 1, results = false, withPrequalified = false, finalizadaPorPlazo = false) {
   const usuario = '40000000-0000-4000-8000-000000000001', competencia = '40000000-0000-4000-8000-000000000002', fechaId = '40000000-0000-4000-8000-000000000003';
-  const fecha = { id: fechaId, competencia_id: competencia, nombre: 'Fecha manual', estado: finalizadaPorPlazo ? 'finalizada' : results ? 'en_curso' : 'inscripciones', integrantes_por_equipo: members,
+  const fecha = { id: fechaId, competencia_id: competencia, nombre: 'Fecha manual', estado: finalizadaPorPlazo || results ? 'en_curso' : 'inscripciones', integrantes_por_equipo: members,
     jurados_eliminatorias: 3, jurados_por_grupo_clasi: 1, fase_inicial: 'octavos', por_cruce: 3, cupos: 24, maximo_tanda: 5, grupos_clasi: null,
     clasis_modo: 'automaticas', armado_clasis: 'manual', llave_fija: false, configuracion_version: 1, fecha_evento: finalizadaPorPlazo ? '2026-08-15' : null, creado_en: '2026-11-09' };
   const user = { id: usuario, email: 'manual@test.local', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01' };
@@ -17,6 +17,7 @@ async function prepare(page: Page, members = 1, results = false, withPrequalifie
   let layout = { version: 0, grupos: [] as ManualGroup[] };
   let started = results;
   let closed = false;
+  let vencida = false;
   const final: CruceEliminatoria = {
     id: 'final', fecha_id: fechaId, sorteo_id: 'sorteo', fase: 'final', numero: 1, listo: true,
     estado: 'pendiente', ganador_id: null, resolucion: null, version: 1,
@@ -37,6 +38,14 @@ async function prepare(page: Page, members = 1, results = false, withPrequalifie
     if (url.pathname.endsWith('/perfiles')) return json({ id: usuario, nombre: 'organizacion', nombre_usuario: 'organizacion' });
     if (url.pathname.endsWith('/rpc/mis_contextos')) return json({ administrador: false, competencias: [{ id: competencia, nombre: 'Iconic', organizacion: true, jurado: false }] });
     if (url.pathname.endsWith('/rpc/mis_invitaciones')) return json([]);
+    if (url.pathname.endsWith('/rpc/sincronizar_fechas_vencidas')) {
+      expect(body.p_competencia_id).toBe(competencia);
+      if (vencida && fecha.estado === 'en_curso') {
+        fecha.estado = 'finalizada';
+        return json(1);
+      }
+      return json(0);
+    }
     if (url.pathname.endsWith('/fechas')) return json(url.searchParams.has('id') ? fecha : [fecha]);
     if (url.pathname.endsWith('/armados_clasificatorias')) return json(layout.version ? layout : null);
     if (url.pathname.endsWith('/inscripciones')) return json(entries.map(e => ({ ...e, fecha_id: fechaId, activa: true, creado_en: '2026-11-09', integrantes: e.integrantes.map((alias, i) => ({ id: e.id + '-' + i, alias, orden: i + 1 })) })));
@@ -96,12 +105,16 @@ async function prepare(page: Page, members = 1, results = false, withPrequalifie
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await page.getByRole('button', { name: 'Abrir Fecha manual', exact: true }).click();
   if (results) await page.getByRole('button', { name: 'Resultados', exact: true }).click();
-  return { submissions, getLayout: () => layout };
+  return { submissions, getLayout: () => layout, vencerFecha: () => { vencida = true; } };
 }
 
-test('una fecha finalizada por plazo conserva la final lista para registrar al campeón', async ({ page }) => {
-  await prepare(page, 1, false, false, true);
+test('una fecha vencida se sincroniza al volver a la pestaña y conserva su final', async ({ page }) => {
+  const { vencerFecha } = await prepare(page, 1, false, false, true);
   const marca = page.locator('.encabezado-detalle .estado-fecha');
+  await expect(marca).toHaveText('En curso');
+  await expect(page.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
+  vencerFecha();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(marca).toHaveText('Finalizada');
   await page.getByRole('button', { name: 'Eliminatorias', exact: true }).click();
   await page.getByRole('button', { name: 'Final', exact: true }).click();

@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { sincronizarFechasVencidas } from "../fechas/fechasService";
 import type { TandaClasi } from "./clasificatoriasService";
 
 export type PuntuacionClasi = {
@@ -48,6 +49,7 @@ export async function cargarGruposJurado(
   juradoId: string,
   competenciaId: string,
 ): Promise<GrupoJuradoConTandas[]> {
+  await sincronizarFechasVencidas(competenciaId);
   const grupos: GrupoJurado[] = [];
   const tamanoPagina = 500;
 

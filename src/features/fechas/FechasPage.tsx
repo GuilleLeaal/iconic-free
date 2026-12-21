@@ -245,6 +245,8 @@ export default function FechasPage() {
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
   const eliminacionEnCurso = useRef(false);
+  const hayFechasConPlazo = fechas.some(fecha => fecha.fecha_evento &&
+    fecha.estado !== 'finalizada' && fecha.estado !== 'archivada');
 
   const actualizarFecha = useCallback((actualizada: Fecha) => {
     setFechas(actuales => actuales.map(fecha => fecha.id === actualizada.id ? actualizada : fecha));
@@ -278,6 +280,38 @@ export default function FechasPage() {
       cancelado = true;
     };
   }, [intento, competencia.id]);
+
+  useEffect(() => {
+    if (!hayFechasConPlazo || cargando) return;
+    let cancelado = false;
+    let consultando = false;
+
+    async function refrescarCierres() {
+      if (document.visibilityState !== 'visible' || consultando) return;
+      consultando = true;
+
+      try {
+        const datos = await listarFechas(competencia.id);
+        if (cancelado) return;
+        const finalizadas = new Set(datos.filter(f => f.estado === 'finalizada').map(f => f.id));
+        setFechas(actuales => actuales.map(f => finalizadas.has(f.id) && f.estado !== 'archivada'
+          ? { ...f, estado: 'finalizada' }
+          : f));
+      } catch (errorCarga) {
+        console.error('Error al actualizar cierres de fechas:', errorCarga);
+      } finally {
+        consultando = false;
+      }
+    }
+
+    const intervalo = window.setInterval(refrescarCierres, 5 * 60_000);
+    document.addEventListener('visibilitychange', refrescarCierres);
+    return () => {
+      cancelado = true;
+      window.clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', refrescarCierres);
+    };
+  }, [cargando, competencia.id, hayFechasConPlazo]);
 
   function seleccionarFecha(id: string | null, reemplazar = false) {
     setParams((actuales) => {

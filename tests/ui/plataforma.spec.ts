@@ -26,6 +26,7 @@ async function preparar(page: Page, organizacion = false, global = false, conFec
     if (u.pathname.endsWith('/perfiles')) return json({ id: usuario, nombre: 'Jurado personal' });
     if (u.pathname.endsWith('/rpc/mis_contextos')) return json({ administrador: global, competencias: [{ id: compA, nombre: 'Iconic', organizacion, jurado: !organizacion }, { id: compB, nombre: 'Otra competencia', organizacion: false, jurado: true }] });
     if (u.pathname.endsWith('/rpc/mis_invitaciones')) return json([]);
+    if (u.pathname.endsWith('/rpc/sincronizar_fechas_vencidas')) return json(0);
     if (u.pathname.endsWith('/fechas')) return json(conFecha && !fechaEliminada ? [{
       id: fechaPrueba, competencia_id: compA, nombre: 'Fecha de prueba', fecha_evento: null,
       integrantes_por_equipo: 1, jurados_eliminatorias: 3, jurados_por_grupo_clasi: 2,

@@ -41,6 +41,7 @@ async function prepare(page: Page, offlineLogout = false) {
         ] });
       }
       if (url.pathname.endsWith('/rpc/mis_invitaciones')) return json([]);
+      if (url.pathname.endsWith('/rpc/sincronizar_fechas_vencidas')) return json(0);
       if (url.pathname.endsWith('/grupos_clasificatorias')) {
         const competition = url.searchParams.get('clasificatoria.fecha.competencia_id')?.slice(3) ?? firstCompetition;
         return json([{ id: `grupo-${competition}`, nombre: 'A', clasificatoria: { id: `clasi-${competition}`, estado: 'en_curso', casillas: ['Técnica'], fecha: { id: `fecha-${competition}`, nombre: 'Fecha de prueba', estado: 'en_curso', integrantes_por_equipo: 1, maximo_tanda: 2 } } }]);
